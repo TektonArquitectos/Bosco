@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>QR del Club · para imprimir</title>
+<link rel="icon" href="art/icon-badge.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Amatic SC";font-weight:700;font-display:swap;src:url("fonts/amatic-sc-latin-700-normal.woff2") format("woff2")}
+@font-face{font-family:"Poppins";font-weight:400;font-display:swap;src:url("fonts/poppins-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Poppins";font-weight:500;font-display:swap;src:url("fonts/poppins-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Poppins";font-weight:600;font-display:swap;src:url("fonts/poppins-latin-600-normal.woff2") format("woff2")}
+:root{--paper:#F6F3EC;--foam:#FFFCF7;--ink:#8D4C12;--oxblood:#2D0303;--wine:#7A2630;--blush:#EBD6CF;
+  --f-d:"Amatic SC",sans-serif;--f-b:"Poppins",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#3A2A2E;font:400 15px/1.5 var(--f-b);color:var(--ink);padding:22px;display:grid;gap:18px;justify-items:center}
+.tools{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:760px}
+.tools p{color:#E8DED6;font-size:13.5px;text-align:center;width:100%;margin:0 0 2px;line-height:1.5}
+button,select{font:600 14px/1 var(--f-b);padding:11px 18px;border-radius:99px;border:1.6px solid transparent;
+  background:var(--foam);color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:var(--paper)}
+input{font:400 13.5px/1 var(--f-b);padding:11px 14px;border-radius:99px;border:0;min-width:270px}
+
+/* la tarjeta que se imprime: media carta vertical */
+.sheet{width:148mm;height:210mm;background:var(--paper);display:flex;flex-direction:column;
+  align-items:center;justify-content:space-between;gap:2mm;padding:9mm 12mm 7mm;position:relative;overflow:hidden}
+.wm{width:46mm;color:var(--oxblood)}
+.wm svg{width:100%;height:auto;display:block}
+.kicker{font:700 13mm/.9 var(--f-d);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.lead{font-size:3.8mm;line-height:1.4;text-align:center;color:rgba(141,76,18,.82);max-width:96mm}
+.qrbox{padding:4mm;background:#fff;border-radius:4mm;box-shadow:0 2mm 7mm rgba(68,43,49,.15)}
+.qrbox svg{display:block;width:49mm;height:49mm;shape-rendering:crispEdges}
+.steps{display:grid;gap:2mm;width:100%;max-width:102mm}
+.step{display:flex;gap:3mm;align-items:center;font-size:3.5mm;line-height:1.3}
+  .step b{flex:none;display:grid;place-items:center;width:6mm;height:6mm;border-radius:50%;background:var(--blush);color:var(--wine);font:700 3.3mm/1 var(--f-b)}
+.dog{width:32mm;color:var(--ink);opacity:.92}
+.dog img{width:100%;height:auto;display:block}
+.foot{font:700 6mm/1 var(--f-d);letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+.url{font-size:2.6mm;color:rgba(141,76,18,.6);letter-spacing:.02em;word-break:break-all;text-align:center}
+
+@media print{
+  @page{size:A5 portrait;margin:0}
+  body{background:#fff;padding:0;display:block}
+  .tools{display:none}
+  .sheet{width:100%;height:100vh;box-shadow:none}
+}
+</style>
+</head>
+<body>
+
+<div class="tools">
+  <p>Imprime esta hoja y ponla en el mostrador. Quien la escanee abre su tarjeta del Club.<br>
+     Si tu sitio ya tiene dominio propio, escríbelo aquí y vuelve a generar.</p>
+  <input id="base" aria-label="Dirección del sitio">
+  <button id="go">Actualizar QR</button>
+  <button class="go" id="print">Imprimir</button>
+</div>
+
+<section class="sheet" id="sheet">
+  <span class="wm" id="wm"></span>
+  <span class="kicker">Club Bosco</span>
+  <p class="lead">Junta sellos en cada visita y llévate café, pan o un premio para tu perrito. Sin apps, sin plástico.</p>
+  <div class="qrbox"><div id="qr"></div></div>
+  <div class="steps">
+    <div class="step"><b>1</b><span>Escanea este código con la cámara de tu celular.</span></div>
+    <div class="step"><b>2</b><span>Escribe tu nombre y listo: tu tarjeta ya es tuya.</span></div>
+    <div class="step"><b>3</b><span>Muéstrala en caja cada vez que vengas.</span></div>
+  </div>
+  <span class="dog"><img src="art/dog-offer.svg" alt=""></span>
+  <span class="foot">Good days start here</span>
+  <p class="url" id="url"></p>
+</section>
+
+<script src="js/wordmark.js"></script>
+<script src="js/vendor/qrcode.min.js"></script>
+<script>
+(function () {
+  var wm = window.BOSCO_WM;
+  if (wm) document.getElementById('wm').innerHTML =
+    '<svg viewBox="0 0 ' + wm.w + ' ' + wm.h + '"><path fill="currentColor" fill-rule="evenodd" d="' + wm.fill + '"/></svg>';
+
+  function paint(base) {
+    var url = String(base).replace(/\/+$/, '') + '/club';
+    try {
+      var q = qrcode(0, 'M');
+      q.addData(url);
+      q.make();
+      document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    } catch (e) {
+      document.getElementById('qr').textContent = 'No se pudo generar el QR.';
+    }
+    document.getElementById('url').textContent = url;
+  }
+  var input = document.getElementById('base');
+  input.value = location.origin;
+  paint(input.value);
+  document.getElementById('go').addEventListener('click', function () { paint(input.value); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') paint(input.value); });
+  document.getElementById('print').addEventListener('click', function () { window.print(); });
+})();
+</script>
+</body>
+</html>

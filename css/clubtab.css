@@ -1,0 +1,126 @@
+/* Club Bosco · la pestaña arriba del menú y la animación con la que aparece la tarjeta.
+   Usa los mismos colores del menú (papel, tinta caramelo, morado de la marca). */
+.ctab{position:relative;z-index:61;max-width:480px;margin:0 auto;background:var(--paper)}
+.ctab-btn{display:grid;gap:7px;width:100%;padding:9px var(--gut,20px) 10px;border:0;border-bottom:1px solid var(--ink-hair);
+  background:linear-gradient(var(--paper-2),var(--paper));text-align:left;color:var(--ink);font:inherit;cursor:pointer;
+  padding-top:calc(9px + env(safe-area-inset-top,0px))}
+.ctab-btn:active .ctab-card{transform:translateY(2px)}
+.ctab-row{display:flex;align-items:center;gap:11px;min-height:34px}
+
+/* la lucecita que invita a tocar */
+.ctab-light{flex:none;position:relative;width:11px;height:11px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 0 rgba(141,76,18,.55)}
+.anim .ctab-light{animation:ctab-blink 1.6s ease-in-out infinite}
+@keyframes ctab-blink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(141,76,18,.55),0 0 8px 1px rgba(141,76,18,.6)}
+  50%{opacity:.35;box-shadow:0 0 0 7px rgba(141,76,18,0),0 0 2px 0 rgba(141,76,18,.2)}}
+.has-note .ctab-light{background:var(--wine)}
+
+.ctab-txt{flex:1;min-width:0;display:grid;line-height:1.25}
+.ctab-txt b{font:700 21px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--oxblood);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctab-txt span{font-size:11.5px;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctab-txt span.hot{color:var(--wine);font-weight:600}
+.ctab-paw{flex:none;width:22px;height:22px;color:var(--ink);opacity:.55}
+.ctab-paw svg{width:100%;height:100%}
+.ctab-chev{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--foam);color:var(--ink);
+  box-shadow:0 2px 8px -3px var(--shadow);transition:transform .25s ease}
+.ctab-chev svg{width:18px;height:18px}
+.anim .ctab-chev{animation:ctab-nudge 2.4s ease-in-out 1.5s infinite}
+@keyframes ctab-nudge{0%,60%,100%{transform:translateY(0)}70%{transform:translateY(4px)}80%{transform:translateY(0)}88%{transform:translateY(3px)}}
+.ctab.ready .ctab-chev{transform:rotate(180deg);animation:none;background:var(--ink);color:var(--paper)}
+
+/* su tarjeta, asomándose arriba del menú */
+.ctab-card{position:relative;display:flex;align-items:center;gap:9px;height:calc(42px + var(--pull,0) * 46px);padding:0 13px;border-radius:13px;overflow:hidden;
+  color:var(--on-dark);background:radial-gradient(120% 120% at 0 0,rgba(255,255,255,.12),transparent 55%),linear-gradient(150deg,var(--plum),var(--oxblood) 95%);
+  box-shadow:0 10px 20px -12px var(--shadow-deep),inset 0 0 0 1px rgba(232,189,85,.25);transition:transform .2s ease}
+.ctab.pulling .ctab-card{transition:none}
+.ctab-card::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 30%,rgba(255,252,247,.22) 48%,transparent 62%) -200% 0/200% 100% no-repeat}
+.anim .ctab-card::after{animation:ctab-sheen 5s ease-in-out 1s infinite}
+@keyframes ctab-sheen{0%{background-position:-200% 0}35%,100%{background-position:200% 0}}
+.ctab-badge{flex:none;width:28px;height:28px;background:var(--on-dark);
+  -webkit-mask:url("../art/icon-badge.svg") center/contain no-repeat;mask:url("../art/icon-badge.svg") center/contain no-repeat}
+.ctab-wm{flex:none;width:46px;color:var(--on-dark)}
+.ctab-wm svg{width:100%;height:auto;display:block}
+.ctab-dots{flex:1;display:flex;justify-content:center;gap:5px}
+.ctab-dots i{width:11px;height:11px;border-radius:50%;border:1.3px dashed rgba(246,243,236,.45)}
+.ctab-dots i.on{border:0;background:radial-gradient(circle at 35% 30%,#F4D88D,#E8BD55 55%,#B98A2C)}
+.ctab-club{font:700 18px/1 var(--f-display);letter-spacing:.2em;text-transform:uppercase;color:#E8BD55}
+
+/* ── la tarjeta aparece ── */
+html.cto-lock,html.cto-lock body{overflow:hidden}
+.cto{position:fixed;inset:0;z-index:300;display:grid;place-items:center;align-content:center;gap:26px;padding:24px;
+  background:radial-gradient(90% 70% at 50% 42%,#5B3B44,#2D0303 78%);opacity:0;transition:opacity .3s ease,background-color .35s ease}
+.cto.go{opacity:1}
+.cto-glow{position:absolute;left:50%;top:44%;width:120vmin;height:120vmin;margin:-60vmin 0 0 -60vmin;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(232,189,85,.28),transparent 70%);opacity:0;transform:scale(.4)}
+.cto.go .cto-glow{animation:cto-glow 1.6s ease-out .9s forwards}
+@keyframes cto-glow{to{opacity:1;transform:scale(1)}}
+.cto-stage{perspective:900px;width:min(82vw,340px)}
+.cto-card{position:relative;width:100%;aspect-ratio:1.586/1;transform-style:preserve-3d;transform:translateY(-80vh) rotateX(70deg) scale(.6)}
+.cto.go .cto-card{animation:cto-in 2.3s cubic-bezier(.22,.8,.26,1) forwards}
+@keyframes cto-in{
+  0%{transform:translateY(-80vh) rotateX(70deg) rotateY(0) scale(.6)}
+  45%{transform:translateY(0) rotateX(-12deg) rotateY(250deg) scale(1.08)}
+  70%{transform:translateY(0) rotateX(4deg) rotateY(378deg) scale(1)}
+  85%{transform:translateY(0) rotateX(-1deg) rotateY(356deg) scale(1)}
+  100%{transform:translateY(0) rotateX(0) rotateY(360deg) scale(1)}}
+.cto-face{position:absolute;inset:0;border-radius:18px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  box-shadow:0 30px 50px -20px rgba(0,0,0,.6),inset 0 0 0 1px rgba(232,189,85,.25)}
+.cto-front{display:grid;grid-template-rows:auto 1fr auto;padding:15px 17px;color:var(--on-dark);
+  background:radial-gradient(120% 90% at 0 0,rgba(255,255,255,.12),transparent 55%),linear-gradient(150deg,var(--plum),var(--oxblood) 92%)}
+.cto-back{display:grid;place-items:center;align-content:center;gap:10px;transform:rotateY(180deg);background:var(--foam);color:var(--ink)}
+.cto-back::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:repeating-conic-gradient(var(--ink) 0 25%,var(--paper-2) 0 50%) 0 0/9px 9px}
+.cto-head{display:flex;align-items:center;gap:9px}
+.cto-head .ctab-badge{width:44px;height:44px}
+.cto-head b{margin-left:auto;align-self:start;font:700 25px/.9 var(--f-display);letter-spacing:.22em;text-transform:uppercase;color:#E8BD55}
+.cto-wm{display:grid;gap:2px;width:68px;color:var(--on-dark)}
+.cto-wm svg{width:100%;height:auto;display:block}
+.cto-wm small{font-size:7.5px;letter-spacing:.38em;white-space:nowrap;opacity:.85}
+.cto-wm--ink{width:120px;color:var(--oxblood)}
+.cto-tag{font-size:9px;letter-spacing:.34em;color:var(--ink-soft)}
+.cto-dots{display:grid;grid-template-columns:repeat(var(--per,6),30px);justify-content:center;align-content:center;gap:7px 8px}
+.cto-dots i{width:30px;height:30px;border-radius:50%;border:1.5px dashed rgba(246,243,236,.4)}
+.cto-dots i.pet::after,.ctab-dots i.pet::after{content:"";position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;background:var(--blush)}
+.cto-dots i,.ctab-dots i{position:relative}
+.cto-dots i.on{border:0;background:radial-gradient(circle at 35% 30%,#F4D88D,#E8BD55 55%,#B98A2C)}
+.cto-name{font-size:14px;font-weight:600}
+.cto-foil{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,252,247,.45) 50%,transparent 68%) 180% 0/260% 100% no-repeat}
+.cto.go .cto-foil{animation:cto-foil 1.3s ease-in-out 1.6s forwards}
+@keyframes cto-foil{to{background-position:-80% 0}}
+.cto-t{font:700 38px/1 var(--f-display);letter-spacing:.16em;text-transform:uppercase;color:#E8BD55;opacity:0;transform:translateY(10px)}
+.cto.go .cto-t{animation:cto-t .8s ease 1.7s forwards}
+@keyframes cto-t{to{opacity:1;transform:none}}
+/* al final el telón se vuelve papel: la página del Club empieza del mismo color */
+.cto.out{background:#F6F3EC}
+.cto.out>*{opacity:0;transition:opacity .25s ease}
+
+/* ── sin tarjeta todavía: una pestañita con huella colgando de un listón, como para jalar ──
+   No ocupa espacio arriba del menú: cuelga sobre la portada. JS la mueve como péndulo (rotate) y estira el
+   listón (--len). Los anillos solo duran los primeros 5 segundos. */
+.ctab.is-new{height:0;z-index:59;background:none;overflow-x:clip;overflow-y:visible}
+.ptab-wrap{position:absolute;right:12%;top:0;width:0;height:0}   /* a la derecha: no choca con el letrero de horario ni con el logo */
+.ptab-pin{position:absolute;left:-13px;top:-6px;width:26px;height:12px;border-radius:0 0 8px 8px;background:var(--ink);box-shadow:0 2px 4px rgba(45,3,3,.3)}
+.ptab{position:absolute;left:-28px;top:0;width:56px;padding:0;border:0;background:none;cursor:grab;touch-action:none;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.ptab:active{cursor:grabbing}
+.ptab-swing{position:absolute;left:0;top:0;width:56px;display:flex;flex-direction:column;align-items:center;transform-origin:28px 0;--len:52px;will-change:transform}
+/* el listón: vino con un filete dorado y la punta en V, como los de las cajas de regalo */
+.ptab-ribbon{display:block;width:12px;height:var(--len);
+  background:linear-gradient(90deg,#5E1B24,var(--wine) 30%,#9A3B46 50%,var(--wine) 70%,#5E1B24);
+  box-shadow:inset 0 0 0 1px rgba(232,189,85,.35)}
+.ptab-knob{position:relative;display:grid;place-items:center;width:46px;height:46px;margin-top:-2px;border-radius:50%;color:var(--oxblood);
+  background:radial-gradient(circle at 35% 30%,#F4D88D,#E8BD55 55%,#B98A2C);
+  box-shadow:0 8px 14px -6px rgba(45,3,3,.55),inset 0 -2px 3px rgba(0,0,0,.18),0 0 0 3px var(--paper)}
+.ptab-knob svg{width:25px;height:25px}
+.ptab-label{margin-top:5px;padding:2px 8px;border-radius:99px;background:var(--oxblood);color:#E8BD55;font:700 14px/1.1 var(--f-display);letter-spacing:.18em;text-indent:.18em;text-transform:uppercase}
+.ctab.ready .ptab-knob{box-shadow:0 8px 14px -6px rgba(45,3,3,.55),0 0 0 3px var(--paper),0 0 0 7px rgba(232,189,85,.6)}
+
+/* anillos alrededor de la huella, solo al principio */
+.ctab-rings{position:absolute;left:0;top:76px;width:0;height:0;pointer-events:none;transition:opacity .6s ease}
+.ctab-rings.bye{opacity:0}
+.ctab-rings i{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;
+  border:2px solid rgba(141,76,18,.5);background:radial-gradient(circle,rgba(232,189,85,.22),rgba(232,189,85,0) 68%);opacity:0;transform:scale(.2)}
+.anim .ctab-rings i{animation:ctab-ring 2.4s cubic-bezier(.15,.6,.3,1) infinite}
+.anim .ctab-rings i:nth-child(2){animation-delay:.8s}
+.anim .ctab-rings i:nth-child(3){animation-delay:1.6s}
+@keyframes ctab-ring{0%{opacity:0;transform:scale(.3)}15%{opacity:.95}100%{opacity:0;transform:scale(3.4)}}

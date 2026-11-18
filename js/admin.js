@@ -37,6 +37,7 @@
   function readLS(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
   function writeLS(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off */ } }
   var toastT;
+  W.BoscoAdminToast = function (m, k) { toast(m, k); };
   function toast(msg, kind, ms) {
     var t = $('#toast');
     t.textContent = msg;
@@ -120,6 +121,8 @@
 
   /* ───────────────────────── load ───────────────────────── */
   function start() {
+    leave.allow = false;          /* tras «salir sin publicar» y volver a entrar, el aviso vuelve a cuidar */
+    leave.warned = 0;
     $('#login').hidden = true;
     $('#app').hidden = false;
     $('#top-logo').innerHTML = wordmarkSVG();
@@ -138,10 +141,11 @@
         state.draft = clone(state.pub);
         writeLS(DRAFT_KEY, null);
       }
-      if (state.storage === 'none') notice('<b>Falta conectar el almacenamiento.</b> En Vercel: pestaña <b>Storage</b> → <b>Create Database</b> → <b>Blob</b> → conéctalo a este proyecto y vuelve a desplegar (Deployments → Redeploy). Hasta entonces los cambios no se pueden publicar.', 'bad');
+      if (state.storage === 'none') notice('<b>Falta conectar el almacenamiento.</b> En Vercel: menú lateral <b>Storage</b> → <b>Create Storage</b> → <b>Blob</b> → acceso <b>Public</b>. Luego <b>Deployments</b> → <b>⋯</b> → <b>Redeploy</b>. Hasta entonces los cambios no se pueden publicar. Para ver el detalle, abre <a href="/api/status" target="_blank" rel="noopener">/api/status</a>.', 'bad');
       renderEditor();
       updateTop();
       initPreview();
+      armBack();
     }, function () { toast('No se pudo cargar el menú.', 'bad'); });
   }
   function notice(html, kind) {
@@ -169,7 +173,111 @@
     if (isDirty()) writeLS(DRAFT_KEY, { base: state.pub.updatedAt, data: state.draft, savedAt: new Date().toISOString() });
     else writeLS(DRAFT_KEY, null);
   }, 400);
-  function changed() { updateTop(); saveDraft(); postDraft(); }
+  function changed() { updateTop(); saveDraft(); postDraft(); if (leave.warned && Date.now() - leave.warned > 15000) leave.warned = 0; }
+
+  /* ───────────────────────── salir con cambios sin publicar ─────────────────────────
+     La primera vez que se intenta salir no se sale: la página baja sola hasta lo que se cambió y avisa que
+     esos cambios aún no se publican. Si se intenta otra vez, pregunta «¿Salir sin publicar los cambios?»;
+     al aceptar, el borrador se descarta (el menú queda como está publicado) y entonces sí sale.
+     Cerrar la pestaña o recargar solo puede mostrar el aviso propio del navegador (no deja cambiar su texto);
+     si ahí se elige salir, el borrador también se descarta. */
+  var leave = { warned: 0, lastEl: null, allow: false };
+  var SEC_OF = { categories: 'products', featured: 'featured', hero: 'hero', brand: 'hero', season: 'season', seasonNote: 'seasonNote',
+    perso: 'perso', vitrina: 'vitrina', pet: 'pet', visit: 'visit', hours: 'visit', ribbon: 'ribbon' };
+  function clubDirty() { return !!(W.BoscoClubAdmin && W.BoscoClubAdmin.isDirty && W.BoscoClubAdmin.isDirty()); }
+  function unsaved() { return !!(state.pub && state.draft) && (isDirty() || clubDirty()); }
+  /* la primera ruta donde el borrador difiere de lo publicado (para cuando el cambio vino de otra visita) */
+  function firstDiff(a, b, p) {
+    if (JSON.stringify(a) === JSON.stringify(b)) return '';
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return p;
+    var keys = Object.keys(a).concat(Object.keys(b).filter(function (k) { return !(k in a); }));
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] === 'updatedAt') continue;
+      var r = firstDiff(a[keys[i]], b[keys[i]], p ? p + '.' + keys[i] : keys[i]);
+      if (r) return r;
+    }
+    return p;
+  }
+  function byPath(p) {
+    for (var parts = p.split('.'); parts.length; parts.pop()) {
+      var el = $('[data-path="' + parts.join('.') + '"]', editor) || $('[data-path^="' + parts.join('.') + '."]', editor);
+      if (el) return el;
+    }
+    return null;
+  }
+  function changeTarget() {
+    if (!isDirty() && clubDirty()) return W.BoscoClubAdmin.saveButton();
+    if (leave.lastEl && leave.lastEl.isConnected && editor.contains(leave.lastEl)) return leave.lastEl;
+    var p = firstDiff(state.draft, state.pub, '');
+    return (p && byPath(p)) || $('.sec[data-sec="' + (SEC_OF[(p || '').split('.')[0]] || 'products') + '"]', editor);
+  }
+  function goToChange() {
+    var el = changeTarget();
+    if (!el) return;
+    for (var n = el; n; n = n.parentElement) if (n.tagName === 'DETAILS' && !n.open) n.open = true;
+    setTimeout(function () {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var box = el.closest('.field, .item, .card-ed, .hrow, .sec') || el;
+      box.classList.add('leave-here');
+      setTimeout(function () { box.classList.remove('leave-here'); }, 3200);
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) setTimeout(function () { try { el.focus({ preventScroll: true }); } catch (e) { /* nada */ } }, 600);
+    }, 60);
+  }
+  function warnLeave() {
+    leave.warned = Date.now();
+    goToChange();
+    toast('Si sales ahora, tus cambios todavía no se publicarán. Toca «Publicar» para que tus clientes los vean.', 'bad', 6500);
+  }
+  function guardLeave(go) {
+    if (!unsaved()) { go(); return; }
+    if (!leave.warned) { warnLeave(); return; }
+    var el = d.createElement('div');
+    el.className = 'leave';
+    el.setAttribute('role', 'alertdialog');
+    el.innerHTML = '<div class="leave-card"><p class="leave-t">¿Salir sin publicar los cambios?</p>'
+      + '<p class="leave-p">Lo que cambiaste se borra y el menú se queda tal como está publicado.</p>'
+      + '<button class="btn leave-go" type="button" id="lv-go">Salir sin publicar</button>'
+      + '<button class="btn btn--fill" type="button" id="lv-stay">Seguir editando</button></div>';
+    d.body.appendChild(el);
+    $('#lv-stay', el).focus();
+    $('#lv-stay', el).addEventListener('click', function () { el.remove(); goToChange(); });
+    $('#lv-go', el).addEventListener('click', function () {
+      el.remove();
+      state.draft = clone(state.pub);
+      state.desc = {};
+      state.undo = [];
+      writeLS(DRAFT_KEY, null);
+      if (clubDirty()) W.BoscoClubAdmin.revert();
+      lastFocusPath = null;
+      renderEditor();
+      notice('', '');
+      changed();
+      leave.warned = 0;
+      leave.allow = true;
+      go();
+    });
+  }
+  $('#editor').addEventListener('input', function (e) { leave.lastEl = e.target; }, true);
+  $('#editor').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-act],[data-path],[data-a]'); if (b) leave.lastEl = b; }, true);
+  W.addEventListener('beforeunload', function (e) {
+    if (leave.allow || !unsaved()) return;
+    if (!leave.warned) warnLeave();
+    e.preventDefault();
+    e.returnValue = '';
+  });
+  W.addEventListener('pagehide', function () {
+    if (!leave.allow && unsaved()) writeLS(DRAFT_KEY, null);   /* eligió salir en el aviso del navegador */
+  });
+  /* el botón «atrás» del navegador o del celular: una entrada extra en el historial lo detiene */
+  function armBack() { try { if (!history.state || !history.state.boscoGuard) history.pushState({ boscoGuard: 1 }, '', location.href); } catch (e) { /* nada */ } }
+  W.addEventListener('popstate', function () {
+    if (leave.allow || !unsaved()) { leave.allow = true; history.back(); return; }
+    armBack();
+    guardLeave(function () {
+      history.go(-2);
+      setTimeout(function () { location.href = './'; }, 600);   /* si el panel se abrió directo, al menú */
+    });
+  });
 
   /* ───────────────────────── editor: field helpers ───────────────────────── */
   function inp(path, val, ph, extra) { return '<input class="in" data-path="' + path + '" value="' + esc(val) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (extra || '') + '>'; }
@@ -335,6 +443,8 @@
   function renderEditor() {
     var y = W.pageYOffset;
     $('#editor').innerHTML = secSeason() + secProducts() + secFeatured() + secHero() + secNote() + secPerso() + secVitrina() + secPet() + secVisit() + secRibbon();
+    /* el Club trae su propio nodo y sus propios datos: se vuelve a colgar sin perder lo cargado */
+    if (W.BoscoClubAdmin) W.BoscoClubAdmin.attach($('#editor'));
     W.scrollTo(0, y);
   }
   function renderSec(id) {
@@ -743,7 +853,7 @@
     if (!confirm('¿Volver al menú original (el que venía con el sitio)? Se cargará en el editor; nada se publica hasta que presiones Publicar.')) return;
     fetch('data/menu.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (doc) { pushUndo(); state.draft = doc; renderEditor(); changed(); toast('Menú original cargado en el editor.', 'ok'); }, function () { toast('No se pudo leer el menú original.', 'bad'); });
   });
-  $('#logout').addEventListener('click', logout);
+  $('#logout').addEventListener('click', function () { guardLeave(logout); });
 
   /* ───────────────────────── preview ───────────────────────── */
   var pv = $('#pv'), pane = $('#pane');

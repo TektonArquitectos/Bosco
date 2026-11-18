@@ -2,3 +2,7 @@ node_modules/
 .local-data/
 .vercel/
 .DS_Store
+.local-club/
+
+.vercel
+.env*

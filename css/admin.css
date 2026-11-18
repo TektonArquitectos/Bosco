@@ -246,3 +246,12 @@ a{color:inherit}
 .menu .danger{color:var(--bad)}
 .menu label{display:grid;gap:4px;padding:6px 12px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft)}
 .menu select{min-height:34px;padding:4px 8px;border:1.5px solid var(--ink-hair);border-radius:10px;background:var(--foam);font-size:13px;text-transform:none;letter-spacing:0;font-weight:500}
+
+/* ───────── salir con cambios sin publicar ───────── */
+.leave-here{outline:3px solid var(--wine,#7A2630);outline-offset:4px;border-radius:12px;animation:leave-pulse 1s ease-in-out 3}
+@keyframes leave-pulse{50%{outline-color:rgba(122,38,48,.25)}}
+.leave{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:rgba(45,3,3,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.leave-card{width:100%;max-width:380px;background:#F6F3EC;border-radius:22px;padding:24px 20px 18px;display:grid;gap:11px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.leave-t{margin:0;font:700 30px/1 "Amatic SC","Arial Narrow",sans-serif;text-transform:uppercase;color:#7A2630}
+.leave-p{margin:0 0 4px;font-size:14px;line-height:1.45;color:rgba(141,76,18,.85)}
+.leave-go{background:#A8332F;border-color:#A8332F;color:#fff}

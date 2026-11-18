@@ -515,10 +515,60 @@
     if (!reduce) add(d.body, particles(name, name === 'navidad' ? 12 : 9));
   }
 
+  /* ───────────────────────── la tarjeta del Club ─────────────────────────
+     Misma temporada que el menú, colocada donde una tarjeta la puede llevar: una cinta sobre el borde
+     superior, un motivo en la esquina y el sello que se estampa en cada visita. */
+  var CLUB = {
+    muertos:   { band: 'picado',    corner: 'marigold', stamp: 'marigold' },
+    navidad:   { band: 'garland',   corner: 'holly',    stamp: 'holly' },
+    verano:    { band: 'bunting',   corner: 'lemon',    stamp: 'sun' },
+    primavera: { band: 'vine',      corner: 'tulip',    stamp: 'daisy' }
+  };
+  var PAW = svg('0 0 64 64', '<g fill="currentColor"><ellipse cx="32" cy="42" rx="15" ry="12"/><ellipse cx="14" cy="27" rx="7" ry="9"/><ellipse cx="26" cy="18" rx="7" ry="9.5"/><ellipse cx="40" cy="18" rx="7" ry="9.5"/><ellipse cx="51" cy="27" rx="7" ry="9"/></g>');
+
+  function clubBand(name) {
+    if (name === 'muertos') return '<div class="sx sx-cardband sx-cardband--picado">' + ICON.picado() + '</div>';
+    if (name === 'verano') return '<div class="sx sx-cardband sx-cardband--bunting">' + ICON.bunting() + '</div>';
+    if (name === 'primavera') return '<div class="sx sx-cardband sx-cardband--vine">' + ICON.vine() + '</div>';
+    if (name === 'navidad') {
+      var cols = ['#E8BD55', '#EBD6CF', '#E8BD55', '#EBD6CF', '#E8BD55', '#EBD6CF', '#E8BD55'];
+      var bulbs = cols.map(function (c, i) {
+        var t = 0.08 + i * 0.14;
+        return '<span class="sx-bulb" style="left:' + (t * 100).toFixed(1) + '%;top:' + (5 + 4 * 2 * t * (1 - t) * 11).toFixed(1) + 'px;--i:' + i + '">' + ICON.bulb(c) + '</span>';
+      }).join('');
+      return '<div class="sx sx-cardband sx-cardband--garland">'
+        + svg('0 0 480 34', '<path d="M0 5C120 30 360 30 480 5" fill="none" stroke="#E8BD55" stroke-opacity=".75" stroke-width="3"/>', '', ' preserveAspectRatio="none"') + bulbs + '</div>';
+    }
+    return '';
+  }
+
+  /* el sello que se dibuja en cada casilla llena de la tarjeta */
+  function stampIcon(name) {
+    var c = CLUB[name];
+    return c && ICON[c.stamp] ? ICON[c.stamp]() : PAW;
+  }
+
+  function applyClub(name, ctx) {
+    name = SEASONS[name] ? name : 'normal';
+    removeAll();
+    d.documentElement.setAttribute('data-season', name);
+    if (name === 'normal') return;
+    var root = (ctx && ctx.root) || d.body, reduce = !!(ctx && ctx.reduce);
+    var face = $('.face--front', root), head = $('.top', root), c = CLUB[name];
+    if (face && c) {
+      add(face, clubBand(name), 'first');
+      add(face, '<span class="sx sx-cardcorner">' + ICON[c.corner]() + '</span>');
+    }
+    if (head && c) add(head, '<span class="sx sx-headmark">' + ICON[c.corner]() + '</span>');
+    if (!reduce) add(d.body, particles(name, name === 'navidad' ? 10 : 8));
+  }
+
   W.BoscoSeasons = {
     list: function () { return Object.keys(SEASONS).map(function (k) { return { id: k, name: SEASONS[k].name, desc: SEASONS[k].desc, icon: SEASONS[k].icon }; }); },
     info: function (name) { var s = SEASONS[name]; return s ? { ribbon: s.ribbon, name: s.name } : null; },
     apply: apply,
+    applyClub: applyClub,
+    stampIcon: stampIcon,
     icons: ICON
   };
 })();

@@ -24,15 +24,18 @@ function findEnv(suffix) {
 }
 const [TOKEN_VAR, TOKEN] = findEnv('BLOB_READ_WRITE_TOKEN');
 const [STORE_VAR, STORE_ID] = findEnv('BLOB_STORE_ID');
+/* Con el ID del store el SDK entra por OIDC (así está conectado el menú). La llave solo se usa si no hay ID:
+   el SDK le da prioridad a la llave sobre el ID, y al conectar un segundo store (el privado del Club) Vercel
+   puede llamarla BLOB_READ_WRITE_TOKEN a secas; pasarla aquí haría que el menú leyera del store del Club. */
 const creds = {};
-if (TOKEN) creds.token = TOKEN;
 if (STORE_ID) creds.storeId = STORE_ID;
+else if (TOKEN) creds.token = TOKEN;
 
 export const storage = LOCAL ? 'local' : ((TOKEN || STORE_ID) ? 'blob' : 'none');
 /* names only, never values: lets /api/status say what Vercel actually provided when something is off */
 export const envReport = { version: 3, tokenVar: TOKEN_VAR, storeVar: STORE_VAR, blobVars: Object.keys(process.env).filter(k => /BLOB/i.test(k)).sort() };
 const DOC_PATH = 'data/menu.json';
-const SECRET = process.env.ADMIN_SECRET || sha256('bosco-admin:' + PASSWORD + ':' + (TOKEN || STORE_ID || ''));
+const SECRET = process.env.ADMIN_SECRET || sha256('bosco-admin:' + PASSWORD + ':' + (STORE_ID || TOKEN || ''));
 
 function sha256(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
 function hmac(s) { return crypto.createHmac('sha256', SECRET).update(String(s)).digest('hex'); }
@@ -86,6 +89,14 @@ export function seed() {
 
 let sdk = null;
 async function blob() { if (!sdk) sdk = await import('@vercel/blob'); return sdk; }
+
+/* the Club stores its own records through these: same store, same credentials, its own key space */
+export const LOCAL_DIR = LOCAL;
+export function signed(s) { return hmac(s); }
+export function hashOf(s) { return sha256(s); }
+export function sameHash(a, b) { return same(a, b); }
+export async function blobSdk() { return blob(); }
+export function blobCreds() { return { ...creds }; }
 
 export async function readDoc(fresh = false) {
   if (storage === 'local') {

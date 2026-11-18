@@ -1,0 +1,13 @@
+Librerías de terceros incluidas en esta carpeta
+================================================
+
+qrcode.min.js  —  qrcode-generator v2.0.4
+  Copyright (c) Kazuhiko Arase
+  Licencia MIT · https://github.com/kazuhikoarase/qrcode-generator
+  Genera el QR de la tarjeta del cliente.
+
+jsqr.min.js  —  jsQR v1.4.0
+  Copyright (c) Cosmo Wolfe
+  Licencia Apache-2.0 · https://github.com/cozmo/jsQR
+  Lee el QR con la cámara cuando el navegador no trae lector propio
+  (BarcodeDetector). En Chrome/Android no llega a cargarse.

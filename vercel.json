@@ -4,7 +4,31 @@
   "headers": [
     {
       "source": "/(.*)\\.(webp|svg|woff2|mp4|webm|png|jpg)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/applepass/:path*",
+      "destination": "/api/applepass?path=:path*"
     }
   ]
 }
