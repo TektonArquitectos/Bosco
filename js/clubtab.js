@@ -35,7 +35,7 @@
   function cfgNow() { var c = readJ('bosco_club_cfg_v1'); return c && c.rewards ? c : null; }
   function slotsOf(m) {
     var c = cfgNow(), rw = c ? c.rewards : [];
-    var goal = rw.length ? Math.max.apply(null, rw.map(function (r) { return r.points; })) : (m && m.goal) || 6;
+    var goal = rw.length ? Math.max.apply(null, rw.map(function (r) { return r.points; })) : (m && m.goal) || 10;
     var petAt = (rw.filter(function (r) { return r.kind === 'pet'; })[0] || {}).points || 0;
     var next = m ? rw.slice().sort(function (a, b) { return a.points - b.points; }).filter(function (r) { return r.points > m.points; })[0] : null;
     var claimed = (m && m.claimed) || [], hasSaved = !!(m && (m.available || []).some(function (x) { return x.saved; }));

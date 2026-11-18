@@ -163,12 +163,13 @@ más de dos semanas**, la lista completa de socios y un botón para bajarla en C
 
 ### Decisiones que tomé y puedes cambiar
 
-- **6 sellos para una bebida de especialidad** en vez de 8. Con bebidas de $70 a $105, seis visitas son
-  un descuento cercano al 15%: suficiente para crear el hábito sin regalar el margen. Cámbialo en el panel.
+- **10 sellos para una bebida de especialidad** (la tarjeta tiene 10 casillas). Cámbialo en el panel.
 - **Premio para el perrito a los 4 sellos**, como segunda meta más cercana. Es el diferenciador de Bosco
   y hace que la primera recompensa llegue rápido.
-- **Los puntos se restan, no se borran.** Si alguien tenía 7 y canjea el premio de 6, le queda 1. Se
-  siente más justo que volver a cero, y el historial nunca se toca.
+- **Los premios son paradas de la tarjeta.** Canjear el premio del perrito no quita sellos: solo se marca con ✓.
+  Al canjear el premio mayor la tarjeta vuelve a empezar y los sellos que sobraban se conservan (si tenía 12 y
+  canjea la bebida de 10, empieza con 2). Si no canjeó el del perrito, se le guarda para después. El historial
+  nunca se toca.
 - **90 minutos entre sellos** por omisión.
 
 ### Cómo está protegido

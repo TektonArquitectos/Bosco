@@ -67,7 +67,7 @@ function paw(cv, cx, cy, s, c) {
 }
 
 /* points: sellos actuales · goal: casillas · petAt: la casilla del premio del perrito (o 0) */
-export function stampStrip({ points = 0, goal = 6, petAt = 0, w = 750, h = 246 } = {}) {
+export function stampStrip({ points = 0, goal = 10, petAt = 0, w = 750, h = 246 } = {}) {
   goal = Math.max(1, Math.min(12, goal | 0));
   const cv = new Canvas(w, h);
   cv.gradient(PLUM, OXBLOOD);

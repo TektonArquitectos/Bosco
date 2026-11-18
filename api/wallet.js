@@ -12,7 +12,7 @@ export default async function handler(req, res) {
     /* la franja de sellos que Google Wallet descarga como imagen (sin datos personales) */
     if (a === 'strip') {
       const n = v => Math.max(0, Math.min(99, Number(v) || 0));
-      const png = stampStrip({ points: n(q.p), goal: Math.max(1, Math.min(12, n(q.g) || 6)), petAt: n(q.k) });
+      const png = stampStrip({ points: n(q.p), goal: Math.max(1, Math.min(12, n(q.g) || 10)), petAt: n(q.k) });
       res.statusCode = 200;
       res.setHeader('Content-Type', 'image/png');
       res.setHeader('Cache-Control', 'public, max-age=604800, immutable');

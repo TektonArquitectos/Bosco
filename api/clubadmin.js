@@ -31,7 +31,7 @@ function cleanConfig(raw) {
     let id = str(r.id, 20).toLowerCase().replace(/[^a-z0-9-]/g, '') || ('premio' + (i + 1));
     while (seen.has(id)) id += 'x';
     seen.add(id);
-    return { id, name: str(r.name, 60) || 'Recompensa', points: num(r.points, 6, 1, 99), kind: r.kind === 'pet' ? 'pet' : 'drink', active: r.active !== false };
+    return { id, name: str(r.name, 60) || 'Recompensa', points: num(r.points, 10, 1, 99), kind: r.kind === 'pet' ? 'pet' : 'drink', active: r.active !== false };
   }).filter(r => r.name);
   if (!c.rewards.length) c.rewards = DEFAULT_CONFIG.rewards;
   return c;

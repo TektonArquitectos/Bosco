@@ -384,7 +384,7 @@
 
   function screenMember(warn, cool) {
     var m = S.member;
-    var goal = m.goal || 6;
+    var goal = m.goal || 10;
     var dots = '';
     for (var i = 1; i <= Math.max(goal, m.points); i++) dots += '<i class="' + (i <= m.points ? 'on' : '') + '"></i>';
     var win = m.available && m.available.length;

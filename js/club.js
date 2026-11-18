@@ -502,7 +502,7 @@
 
   /* ───────────────────────── la tarjeta ───────────────────────── */
   function slotsHTML(m, fresh, cfg) {
-    var goal = m.goal || 6;
+    var goal = m.goal || 10;
     var shown = Math.min(goal, 12);
     var petR = (cfg.rewards || []).filter(function (r) { return r.kind === 'pet'; })[0];
     var petAt = petR ? petR.points : 0, petDone = !!petR && (m.claimed || []).indexOf(petR.id) > -1;
@@ -538,7 +538,7 @@
 
   function screenCard(fresh, entrance) {
     var cfg = S.cfg || {}, m = derive(S.me, cfg);
-    var goal = m.goal || 6;
+    var goal = m.goal || 10;
     var win = m.available && m.available.length;
     var sl = slotsHTML(m, fresh, cfg);
     var petName = m.pet && m.name ? '<span class="card-pet">' + I.paw + esc(m.pet) + '</span>' : '';
@@ -597,7 +597,7 @@
     setTimeout(function () { var b = $('.bar i'); if (b) b.style.width = barPct(m) + '%'; }, 60);
   }
   function barPct(m) {
-    var target = m.next ? m.next.points : (m.goal || 6);
+    var target = m.next ? m.next.points : (m.goal || 10);
     return Math.max(4, Math.min(100, Math.round(m.points / target * 100)));
   }
 

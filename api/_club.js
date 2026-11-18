@@ -171,7 +171,7 @@ export const DEFAULT_CONFIG = {
   cooldownMin: 90,          /* minutos mínimos entre sellos del mismo socio */
   askPhone: true,
   rewards: [
-    { id: 'bebida', name: 'Bebida de especialidad gratis', points: 6, kind: 'drink', active: true },
+    { id: 'bebida', name: 'Bebida de especialidad gratis', points: 10, kind: 'drink', active: true },
     { id: 'perrito', name: 'Premio para tu perrito', points: 4, kind: 'pet', active: true }
   ],
   privacy: 'Bosco Coffee House usa tu nombre y, si lo das, tu teléfono únicamente para identificar tu tarjeta de puntos y recuperarla si cambias de celular. No compartimos tus datos con nadie. Puedes pedir que borremos tu tarjeta en el mostrador cuando quieras.'
@@ -273,7 +273,7 @@ export function newDeviceSecret(m) {
    Antes, canjear el premio del perrito restaba 4 sellos y el cliente perdía su avance hacia la bebida. */
 export function rewardState(m, cfg) {
   const rewards = (cfg.rewards || []).filter(r => r.active).slice().sort((a, b) => a.points - b.points);
-  const goal = rewards.length ? rewards[rewards.length - 1].points : 6;
+  const goal = rewards.length ? rewards[rewards.length - 1].points : 10;
   const claimed = Array.isArray(m.claimed) ? m.claimed : [];
   const bank = Array.isArray(m.bank) ? m.bank : [];
   const card = rewards.filter(r => m.points >= r.points && claimed.indexOf(r.id) < 0)

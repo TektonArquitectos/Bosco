@@ -297,7 +297,7 @@
       return;
     }
 
-    if (a === 'addrw') { S.cfg.rewards.push({ id: '', name: 'Nuevo premio', points: 8, kind: 'drink', active: true }); markDirty(); paint(); return; }
+    if (a === 'addrw') { S.cfg.rewards.push({ id: '', name: 'Nuevo premio', points: 10, kind: 'drink', active: true }); markDirty(); paint(); return; }
     if (a === 'delrw') {
       if (S.cfg.rewards.length < 2) { toast('Deja al menos un premio.', 'bad'); return; }
       S.cfg.rewards.splice(+b.getAttribute('data-i'), 1); markDirty(); paint(); return;
