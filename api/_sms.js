@@ -152,13 +152,6 @@ export async function sendTest(phone) {
   }
 }
 
-/* La tarjeta se crea sin confirmar el celular (el SMS no salió o la defensa lo frenó). Queda una «pase» de
-   10 minutos para ESE número y ese propósito; solo el alta lo acepta, nunca el reingreso. */
-async function bypassJoin(phone, sends, now) {
-  await putJSON(otpKey(phone), { purpose: 'join', bypass: true, exp: now + TTL_MIN * 60000, sends });
-  return { ok: true, skipped: true, degraded: true };
-}
-
 /* Manda un código. Devuelve { ok, wait?, devCode? } o lanza { code: 'espera' | 'limite' | 'pais' | 'sms-fallo' } */
 export async function startOtp(phone, purpose, { ip = '', host = '' } = {}) {
   if (smsMode === 'off') return { ok: true, skipped: true };
@@ -181,7 +174,7 @@ export async function startOtp(phone, purpose, { ip = '', host = '' } = {}) {
     const g = await reserve(phone);
     if (!g.ok) {
       console.warn('sms frenado', countryOf(phone), g.why);
-      if (purpose === 'join') return bypassJoin(phone, sends, now);   /* el registro sigue, sin gastar */
+      /* siempre con código: si la defensa frena el SMS, nadie entra sin confirmar (el cliente pide ayuda en caja) */
       throw fail(g.reason === 'pais' ? 'pais' : 'limite');
     }
   }
@@ -193,8 +186,6 @@ export async function startOtp(phone, purpose, { ip = '', host = '' } = {}) {
     } catch (e) {
       await note(false, e);
       console.error('sms', e.provider, e.tw, e.raw || e.message);
-      /* Si la falla es de la cuenta (sin saldo, llaves mal…), registrarse no se puede quedar parado */
-      if (e.scope === 'cuenta' && purpose === 'join') return bypassJoin(phone, sends, now);
       throw e;
     }
   } else console.log('[SMS de prueba] ' + phone + ' → ' + textFor(purpose, code, host).replace(/\n/g, ' '));
@@ -202,15 +193,10 @@ export async function startOtp(phone, purpose, { ip = '', host = '' } = {}) {
   return { ok: true, wait: GAP_S, ...(smsMode === 'dev' ? { devCode: code } : {}) };
 }
 
-/* Revisa un código. true si es correcto (y lo consume); 'sin-confirmar' si el alta pasó sin SMS;
-   si no, lanza { code: 'codigo' | 'vencido' | 'intentos' } */
+/* Revisa un código. true si es correcto (y lo consume); si no, lanza { code: 'codigo' | 'vencido' | 'intentos' } */
 export async function checkOtp(phone, purpose, code) {
   if (smsMode === 'off') return true;
   const cur = (await getJSON(otpKey(phone)))?.data;
-  if (cur && cur.bypass && cur.purpose === purpose && purpose === 'join' && cur.exp >= Date.now()) {
-    await putJSON(otpKey(phone), { sends: cur.sends || [] });
-    return 'sin-confirmar';
-  }
   if (!cur || !cur.h || cur.purpose !== purpose || cur.exp < Date.now()) throw fail('vencido');
   if ((cur.tries || 0) >= MAX_TRIES) throw fail('intentos');
   const given = hash(phone, purpose, String(code || '').replace(/\D/g, ''));

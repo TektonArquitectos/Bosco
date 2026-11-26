@@ -258,11 +258,11 @@
   function smsError(j) {
     var e = j && j.error;
     return e === 'espera' ? 'Espera ' + (j.wait || 45) + ' segundos para pedir otro código.'
-      : e === 'limite' ? 'Ya pediste varios códigos. Inténtalo más tarde o pide ayuda en caja.'
+      : e === 'limite' ? 'Por ahora no podemos mandarte más códigos. Inténtalo más tarde o pide ayuda en caja.'
         : e === 'codigo' ? 'Ese código no es. ' + (j.left > 0 ? 'Te quedan ' + j.left + ' intento' + (j.left === 1 ? '' : 's') + '.' : 'Pide uno nuevo.')
           : e === 'vencido' ? 'El código ya venció. Pide uno nuevo.'
             : e === 'intentos' ? 'Demasiados intentos. Pide un código nuevo.'
-              : e === 'sms-fallo' ? 'No pudimos mandar el mensaje. Revisa tu número o inténtalo en un momento.'
+              : e === 'sms-fallo' ? 'No pudimos mandar el mensaje. Revisa tu número, inténtalo en un momento o pide ayuda en caja.'
                 : e === 'sin-tarjeta' ? 'Ese celular no tiene tarjeta todavía. Créala aquí abajo.'
                   : e === 'pais' ? 'Todavía no mandamos mensajes a ese país. Pide ayuda en caja.'
                   : e === 'sin-sms' ? 'Por ahora entra con ayuda del barista: toca «Que me registren en caja».' : '';

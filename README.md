@@ -252,9 +252,9 @@ rangos caros en otros países) y tú pagas cada mensaje. Nadie confirma esos có
 | Precio máximo por SMS (AWS no manda si cuesta más) | US$0.12 | `SNS_MAX_PRICE` |
 
 Y la más efectiva, **por conversión**: si un país recibe 8 códigos o más y menos del 25 % se confirman, ese país
-se bloquea solo 24 h. Si le pasa a México (20 o más y menos del 20 % confirmados), no se bloquea a la gente: se
-pausa el SMS 6 h y mientras tanto el registro sigue **sin confirmar el celular** (no se gasta nada y nadie se
-queda sin tarjeta). Reingresar con código sí exige que el SMS salga.
+se bloquea solo 24 h. Si le pasa a México (20 o más y menos del 20 % confirmados), se pausa el SMS 6 h (o hasta
+que toques **Reanudar** en el panel). Nadie entra sin código: ni para crear su tarjeta ni para volver a entrar.
+Mientras tanto, el cliente toca «Que me registren en caja» y el barista lo da de alta.
 
 En el panel ves cuántos SMS van hoy, por país y confirmados, el gasto estimado, lo que bloqueó la defensa y por
 qué, y botones para **Desbloquear** o **Reanudar**. En una simulación de ataque con 150 intentos desde 150
