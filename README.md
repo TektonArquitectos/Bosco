@@ -310,6 +310,14 @@ desde el navegador y con un comando en esta carpeta.
 El pase lleva la franja de sellos, el código QR para la caja y el próximo premio. Cada vez que el barista
 sella, el iPhone recibe la versión nueva y muestra «Tu tarjeta Bosco ahora tiene 5 sellos».
 
+**Mismo diseño que la tarjeta, con la temporada.** El pase usa el escudo y la letra «bosco», el degradado,
+el grano y el brillo del frente de la tarjeta, y los sellos dorados con el dibujo de la temporada (huella,
+cempasúchil, acebo, sol o margarita) con su cinta y su motivo en la esquina. Al publicar otra temporada desde
+el panel, los iPhone que tienen el pase lo reciben redibujado solos (en unos segundos o minutos).
+Las imágenes base están en `art/wallet/` y salen de los mismos dibujos de la tarjeta: si cambia el diseño de
+la tarjeta o se agrega una temporada, corre `node dev/wallet-art.mjs`, abre `http://localhost:3002/` y sube
+`art/wallet/` a GitHub.
+
 ### Google Wallet
 
 1. En [pay.google.com/business/console](https://pay.google.com/business/console) da de alta Bosco como

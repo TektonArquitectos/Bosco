@@ -1,5 +1,6 @@
 /* POST /api/publish {data} (Bearer token) → saves the document everyone sees. */
 import { authed, readBody, send, writeDoc, storage } from './_lib.js';
+import { walletSeasonChanged } from './_wallet.js';
 
 const MAX_BYTES = 900 * 1024;
 const str = (v, n = 4000) => (v === null || v === undefined) ? '' : String(v).slice(0, n);
@@ -108,5 +109,9 @@ export default async function handler(req, res) {
     console.error('writeDoc failed', e);
     return send(res, 500, { ok: false, error: 'write', message: 'No se pudo guardar: ' + (e && e.message ? e.message : 'error') });
   }
+  /* la tarjeta de Apple Wallet se viste con la temporada: si cambió, se avisa a los iPhone (máx. ~6 s) */
+  try {
+    await Promise.race([walletSeasonChanged(doc.season), new Promise(r => setTimeout(r, 6000))]);
+  } catch (e) { console.error('wallet season', e && e.message); }
   send(res, 200, { ok: true, updatedAt: doc.updatedAt, data: doc }, { 'Cache-Control': 'no-store' });
 }

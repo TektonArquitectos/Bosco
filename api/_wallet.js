@@ -18,8 +18,9 @@
    Sin estas variables los botones de cartera simplemente no aparecen y todo lo demás funciona igual. */
 import crypto from 'node:crypto';
 import http2 from 'node:http2';
-import { getJSON, putJSON, delKey, getConfig, readMember, updateMember, memberView, clubSign } from './_club.js';
-import { stampStrip, pawIcon, crc32 } from './_png.js';
+import { getJSON, putJSON, delKey, listKeys, getConfig, readMember, updateMember, memberView, clubSign } from './_club.js';
+import { cardStrip, artFile, SEASON_LOOK, crc32 } from './_png.js';
+import { readDoc } from './_lib.js';
 
 function pem(v) {
   v = String(v || '').trim();
@@ -68,20 +69,59 @@ function facts(m, cfg) {
   const petR = (cfg.rewards || []).filter(r => r.active && r.kind === 'pet')[0];
   const status = v.available.length ? '¡Premio listo! ' + v.available.map(r => r.name).join(' · ')
     : v.next ? 'Te ' + (v.next.missing === 1 ? 'falta 1 sello' : 'faltan ' + v.next.missing + ' sellos') + ' para ' + lower(v.next.name) : 'Sigue juntando sellos';
-  return { v, name: m.name || m.pet || 'Socio Bosco', goal: v.goal, petAt: petR ? petR.points : 0, status,
+  return { v, name: m.name || m.pet || 'Socio Bosco', goal: v.goal, petAt: petR ? petR.points : 0, petDone: !!petR && (m.claimed || []).indexOf(petR.id) > -1, status,
     rewards: (cfg.rewards || []).filter(r => r.active).sort((a, b) => a.points - b.points).map(r => r.name + ': ' + r.points + ' sellos').join('\n') };
 }
 function lower(s) { s = String(s || ''); return s.charAt(0).toLowerCase() + s.slice(1); }
 
+/* ───────────────────────── la temporada del pase ─────────────────────────
+   La tarjeta de la cartera se viste con la misma temporada que el menú y la tarjeta web. Cuando el panel
+   publica otra temporada se anota aquí (con la hora) y se avisa a todos los iPhone que tienen el pase. */
+const LOOK_KEY = 'club/wallet/look.json';
+let lookMem = { v: null, t: 0 };
+export async function getLook() {
+  if (lookMem.v && Date.now() - lookMem.t < 15000) return lookMem.v;
+  let v = null;
+  try { const l = (await getJSON(LOOK_KEY))?.data; if (l && SEASON_LOOK[l.season]) v = { season: l.season, at: Number(l.at) || 0 }; } catch { /* abajo */ }
+  if (!v) {
+    let season = 'normal';
+    try { const doc = await readDoc(true); if (doc && SEASON_LOOK[doc.season]) season = doc.season; } catch { /* normal */ }
+    v = { season, at: 0 };
+  }
+  lookMem = { v, t: Date.now() };
+  return v;
+}
+/* lo llama /api/publish: si cambió la temporada, los pases se redibujan solos en cada iPhone */
+export async function walletSeasonChanged(season) {
+  season = SEASON_LOOK[season] ? season : 'normal';
+  let cur = null;
+  try { cur = (await getJSON(LOOK_KEY))?.data; } catch { /* sin almacenamiento del club */ }
+  if (cur && cur.season === season) return { changed: false };
+  const at = Date.now();
+  try { await putJSON(LOOK_KEY, { season, at }); } catch (e) { console.error('look', e && e.message); return { changed: false }; }
+  lookMem = { v: { season, at }, t: Date.now() };
+  if (!cur || !appleReady) return { changed: !!cur, pushed: 0 };   /* la primera vez solo se anota */
+  const tokens = new Set();
+  for (const k of await listKeys('club/wallet/dev/')) {
+    try { const dv = (await getJSON(k.key))?.data; if (dv && dv.p && (dv.serials || []).length) tokens.add(dv.p); } catch { /* sigue */ }
+  }
+  const all = [...tokens];
+  for (let i = 0; i < all.length; i += 300) await apnsPush(all.slice(i, i + 300));
+  return { changed: true, pushed: all.length };
+}
+const hex = c => 'rgb(' + c.map(Math.round).join(',') + ')';
+const mixC = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
 /* ───────────────────────── Apple Wallet ───────────────────────── */
 export const appleAuth = code => clubSign('apass:' + code).slice(0, 32);
 
-function passJSON(m, cfg, origin) {
-  const f = facts(m, cfg);
+function passJSON(m, cfg, origin, season) {
+  const f = facts(m, cfg), L = SEASON_LOOK[season] || SEASON_LOOK.normal;
   return {
     formatVersion: 1, passTypeIdentifier: AP.type, teamIdentifier: AP.team, serialNumber: m.code,
-    organizationName: 'Bosco Coffee House', description: 'Tarjeta de sellos del Club Bosco', logoText: 'Club Bosco',
-    foregroundColor: 'rgb(246,243,236)', backgroundColor: 'rgb(68,43,49)', labelColor: 'rgb(232,189,85)',
+    organizationName: 'Bosco Coffee House', description: 'Tarjeta de sellos del Club Bosco',
+    /* mismos colores que el frente de la tarjeta (el degradado está en la franja) */
+    foregroundColor: 'rgb(246,243,236)', backgroundColor: hex(mixC(L.a, L.b, 0.45)), labelColor: 'rgb(232,189,85)',
     webServiceURL: origin + '/api/applepass', authenticationToken: appleAuth(m.code),
     barcodes: [{ format: 'PKBarcodeFormatQR', message: m.code, messageEncoding: 'iso-8859-1', altText: m.code }],
     storeCard: {
@@ -141,12 +181,12 @@ async function signManifest(manifest) {
 }
 
 export async function buildPkpass(m, cfg, origin) {
-  const f = facts(m, cfg);
+  const f = facts(m, cfg), { season } = await getLook();
+  const st = s => cardStrip({ season, points: m.points, goal: f.goal, petAt: f.petAt, petDone: f.petDone, scale: s });
   const files = [
-    { name: 'pass.json', data: Buffer.from(JSON.stringify(passJSON(m, cfg, origin))) },
-    { name: 'icon.png', data: pawIcon(29) }, { name: 'icon@2x.png', data: pawIcon(58) }, { name: 'icon@3x.png', data: pawIcon(87) },
-    { name: 'strip.png', data: stampStrip({ points: m.points, goal: f.goal, petAt: f.petAt, w: 375, h: 123 }) },
-    { name: 'strip@2x.png', data: stampStrip({ points: m.points, goal: f.goal, petAt: f.petAt, w: 750, h: 246 }) }
+    { name: 'pass.json', data: Buffer.from(JSON.stringify(passJSON(m, cfg, origin, season))) },
+    ...['icon', 'logo'].flatMap(n => ['', '@2x', '@3x'].map(s => ({ name: n + s + '.png', data: artFile(n + s + '.png') }))),
+    { name: 'strip@2x.png', data: st(2) }, { name: 'strip@3x.png', data: st(3) }
   ];
   const manifest = Buffer.from(JSON.stringify(Object.fromEntries(files.map(x => [x.name, crypto.createHash('sha1').update(x.data).digest('hex')]))));
   files.push({ name: 'manifest.json', data: manifest });
@@ -204,16 +244,19 @@ export async function appleService(req, parts, body, origin) {
     if (!cur || !cur.serials.length) return { status: 204 };
     const since = Number(new URL(req.url, 'http://x').searchParams.get('passesUpdatedSince') || 0);
     const ms = (await Promise.all(cur.serials.map(c => readMember(c).catch(() => null)))).filter(Boolean);
-    const changed = ms.filter(m => (m.updatedAt || 0) > since);
+    const lookAt = (await getLook()).at;   /* cambio de temporada: todos los pases cambian */
+    const when = m => Math.max(m.updatedAt || 0, lookAt);
+    const changed = ms.filter(m => when(m) > since);
     if (!changed.length) return { status: 204 };
-    return { status: 200, json: { serialNumbers: changed.map(m => m.code), lastUpdated: String(Math.max.apply(null, ms.map(m => m.updatedAt || 0))) } };
+    return { status: 200, json: { serialNumbers: changed.map(m => m.code), lastUpdated: String(Math.max.apply(null, ms.map(when))) } };
   }
   /* v1/passes/{type}/{serial} */
   if (parts[0] === 'passes' && parts.length === 3 && req.method === 'GET') {
     if (parts[1] !== AP.type || auth !== appleAuth(parts[2])) return { status: 401 };
     const m = await readMember(parts[2]);
     if (!m) return { status: 404 };
-    return { status: 200, pkpass: await buildPkpass(m, await getConfig(), origin), modified: new Date(m.updatedAt || Date.now()).toUTCString() };
+    const lookAt = (await getLook()).at;
+    return { status: 200, pkpass: await buildPkpass(m, await getConfig(), origin), modified: new Date(Math.max(m.updatedAt || 0, lookAt) || Date.now()).toUTCString() };
   }
   if (parts[0] === 'log') { console.log('applepass log', JSON.stringify(body || {}).slice(0, 800)); return { status: 200 }; }
   return { status: 404 };
@@ -261,7 +304,7 @@ async function ensureClass(origin) {
   }
   classOk = true;
 }
-function gObject(m, cfg, origin) {
+function gObject(m, cfg, origin, season = 'normal') {
   const f = facts(m, cfg);
   return {
     id: gObjectId(m.code), classId: gClassId(), state: 'ACTIVE',
@@ -269,19 +312,19 @@ function gObject(m, cfg, origin) {
     loyaltyPoints: { label: 'Sellos', balance: { string: m.points + '/' + f.goal } },
     secondaryLoyaltyPoints: { label: 'Tu premio', balance: { string: f.status.length > 30 ? f.status.slice(0, 29) + '…' : f.status } },
     barcode: { type: 'QR_CODE', value: m.code, alternateText: m.code },
-    heroImage: { sourceUri: { uri: origin + '/api/wallet?a=strip&p=' + m.points + '&g=' + f.goal + '&k=' + f.petAt } },
+    heroImage: { sourceUri: { uri: origin + '/api/wallet?a=strip&p=' + m.points + '&g=' + f.goal + '&k=' + f.petAt + (f.petDone ? '&kd=1' : '') + '&s=' + season } },
     textModulesData: [{ id: 'premios', header: 'Premios', body: f.rewards }, { id: 'estado', header: 'Tu premio', body: f.status }],
     linksModuleData: { uris: [{ uri: origin + '/club', description: 'Abrir mi tarjeta', id: 'web' }] }
   };
 }
 export async function googleSaveUrl(m, cfg, origin) {
   await ensureClass(origin);
-  const jwt = gJwt({ iss: SA.client_email, aud: 'google', typ: 'savetowallet', origins: [origin], payload: { loyaltyObjects: [gObject(m, cfg, origin)] } });
+  const jwt = gJwt({ iss: SA.client_email, aud: 'google', typ: 'savetowallet', origins: [origin], payload: { loyaltyObjects: [gObject(m, cfg, origin, (await getLook()).season)] } });
   return 'https://pay.google.com/gp/v/save/' + jwt;
 }
 async function googleUpdate(m, cfg, origin, notes) {
   const id = encodeURIComponent(gObjectId(m.code));
-  const r = await gApi('PUT', 'loyaltyObject/' + id, gObject(m, cfg, origin));
+  const r = await gApi('PUT', 'loyaltyObject/' + id, gObject(m, cfg, origin, (await getLook()).season));
   if (r.status === 404) return;                         /* nunca la guardó en Google Wallet */
   const n = notes && notes[0];
   if (n) {

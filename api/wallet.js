@@ -3,7 +3,7 @@
 import { query, send } from './_lib.js';
 import { clubReady, readMember, getConfig, updateMember } from './_club.js';
 import { appleReady, googleReady, readLink, buildPkpass, googleSaveUrl, originOf } from './_wallet.js';
-import { stampStrip } from './_png.js';
+import { cardStrip } from './_png.js';
 
 export default async function handler(req, res) {
   const q = query(req);
@@ -12,7 +12,7 @@ export default async function handler(req, res) {
     /* la franja de sellos que Google Wallet descarga como imagen (sin datos personales) */
     if (a === 'strip') {
       const n = v => Math.max(0, Math.min(99, Number(v) || 0));
-      const png = stampStrip({ points: n(q.p), goal: Math.max(1, Math.min(12, n(q.g) || 10)), petAt: n(q.k) });
+      const png = cardStrip({ season: String(q.s || 'normal'), points: n(q.p), goal: Math.max(1, Math.min(12, n(q.g) || 10)), petAt: n(q.k), petDone: q.kd === '1', scale: 2 });
       res.statusCode = 200;
       res.setHeader('Content-Type', 'image/png');
       res.setHeader('Cache-Control', 'public, max-age=604800, immutable');

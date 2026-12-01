@@ -569,6 +569,8 @@
     apply: apply,
     applyClub: applyClub,
     stampIcon: stampIcon,
-    icons: ICON
+    icons: ICON,
+    club: CLUB,   /* lo usa dev/wallet-art.mjs para dibujar el pase de Apple Wallet igual que la tarjeta */
+    paw: PAW
   };
 })();
