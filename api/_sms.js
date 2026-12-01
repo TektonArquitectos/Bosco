@@ -14,7 +14,7 @@
    Antes de mandar cualquier SMS pasa por los topes por número y por conexión (aquí) y por la defensa contra
    SMS pumping (_smsguard.js), que cuida el gasto total. */
 import crypto from 'node:crypto';
-import { getJSON, putJSON, clubStorage, phoneHash } from './_club.js';
+import { getJSON, putJSON, clubStorage, phoneHash, isConflict, logEvent } from './_club.js';
 import { reserve, confirmed, guardReport, countryOf } from './_smsguard.js';
 
 const AK = process.env.SNS_ACCESS_KEY_ID || '', SK = process.env.SNS_SECRET_ACCESS_KEY || '';
@@ -160,13 +160,19 @@ export async function startOtp(phone, purpose, { ip = '', host = '' } = {}) {
   const cur = (await getJSON(otpKey(phone)))?.data || {};
   const sends = (cur.sends || []).filter(t => now - t < 864e5);
   const last = sends[sends.length - 1] || 0;
+  const tail = '…' + String(phone).slice(-4);
+  /* todo lo que frena un código queda en la bitácora del panel: antes no se veía y parecía que «no llegó» */
+  const blocked = (why, extra) => logEvent('sms-frenado', { tail, purpose, why, ...extra });
   if (now - last < GAP_S * 1000) throw fail('espera', { wait: Math.ceil((GAP_S * 1000 - (now - last)) / 1000) });
-  if (sends.length >= PER_DAY) throw fail('limite');
+  if (sends.length >= PER_DAY) { await blocked('Ese celular ya pidió ' + PER_DAY + ' códigos hoy'); throw fail('limite'); }
   /* 2. por conexión: 40 por hora y 120 al día */
   if (ip) {
     const ir = (await getJSON(ipKey(ip)))?.data || {};
     const hits = (ir.t || []).filter(t => now - t < 864e5);
-    if (hits.filter(t => now - t < 36e5).length >= PER_IP_HOUR || hits.length >= PER_IP_DAY) throw fail('limite');
+    if (hits.filter(t => now - t < 36e5).length >= PER_IP_HOUR || hits.length >= PER_IP_DAY) {
+      await blocked('Tope de códigos por conexión (' + PER_IP_HOUR + ' por hora / ' + PER_IP_DAY + ' al día desde la misma red, p. ej. el Wi-Fi de la cafetería)');
+      throw fail('limite');
+    }
     await putJSON(ipKey(ip), { t: hits.concat([now]).slice(-PER_IP_DAY) });
   }
   /* 3. la defensa contra SMS pumping decide si este SMS se paga */
@@ -174,6 +180,7 @@ export async function startOtp(phone, purpose, { ip = '', host = '' } = {}) {
     const g = await reserve(phone);
     if (!g.ok) {
       console.warn('sms frenado', countryOf(phone), g.why);
+      await blocked('Defensa contra fraude: ' + g.why);
       /* siempre con código: si la defensa frena el SMS, nadie entra sin confirmar (el cliente pide ayuda en caja) */
       throw fail(g.reason === 'pais' ? 'pais' : 'limite');
     }
@@ -183,9 +190,11 @@ export async function startOtp(phone, purpose, { ip = '', host = '' } = {}) {
     try {
       await deliver(phone, textFor(purpose, code, host));
       note(true);
+      logEvent('sms', { tail, purpose });   /* AWS lo aceptó: si el cliente dice que no llegó, el problema es del operador */
     } catch (e) {
       await note(false, e);
       console.error('sms', e.provider, e.tw, e.raw || e.message);
+      await blocked('AWS no aceptó el mensaje: ' + (e.why || e.message));
       throw e;
     }
   } else console.log('[SMS de prueba] ' + phone + ' → ' + textFor(purpose, code, host).replace(/\n/g, ' '));
@@ -196,17 +205,21 @@ export async function startOtp(phone, purpose, { ip = '', host = '' } = {}) {
 /* Revisa un código. true si es correcto (y lo consume); si no, lanza { code: 'codigo' | 'vencido' | 'intentos' } */
 export async function checkOtp(phone, purpose, code) {
   if (smsMode === 'off') return true;
-  const cur = (await getJSON(otpKey(phone)))?.data;
+  const r = await getJSON(otpKey(phone));
+  const cur = r && r.data;
   if (!cur || !cur.h || cur.purpose !== purpose || cur.exp < Date.now()) throw fail('vencido');
   if ((cur.tries || 0) >= MAX_TRIES) throw fail('intentos');
   const given = hash(phone, purpose, String(code || '').replace(/\D/g, ''));
   const ok = given.length === cur.h.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(cur.h));
   if (!ok) {
-    await putJSON(otpKey(phone), { ...cur, tries: (cur.tries || 0) + 1 });
+    await putJSON(otpKey(phone), { ...cur, tries: (cur.tries || 0) + 1 }, r.etag || undefined).catch(e => { if (!isConflict(e)) throw e; });
     throw fail('codigo', { left: MAX_TRIES - (cur.tries || 0) - 1 });
   }
-  /* se consume, pero se conservan los envíos para que el tope diario siga contando */
-  await putJSON(otpKey(phone), { sends: cur.sends || [] });
+  /* se consume UNA vez, pero se conservan los envíos para que el tope diario siga contando. Con ifMatch: si el
+     mismo código llega dos veces a la vez (doble toque, o el celular lo llenó solo y además tocaron Confirmar),
+     solo una gana; antes las dos pasaban y se creaban dos tarjetas con el mismo número. */
+  try { await putJSON(otpKey(phone), { sends: cur.sends || [] }, r.etag || undefined); }
+  catch (e) { if (isConflict(e)) throw fail('vencido'); throw e; }
   if (live) await confirmed(phone);   /* un código confirmado: señal de tráfico legítimo para su país */
   return true;
 }

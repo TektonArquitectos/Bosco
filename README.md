@@ -150,6 +150,15 @@ Después de sellar, la pantalla dice si se le mandó aviso a su celular.
   ofrece vincularla en caja.
 - La etiqueta «premio perrito» ya no se encima con el nombre; con más de 7 sellos la tarjeta usa dos filas,
   y si tiene más sellos que la meta lo indica.
+- **Tarjetas repetidas con el mismo celular.** «Un celular = una tarjeta» se revisaba solo en el directorio
+  compartido (`club/dir.json`); cuando una escritura del directorio se perdía, la tarjeta existía pero el
+  sistema no la veía, el cliente se registraba otra vez y sus sellos quedaban repartidos. Además, el código
+  del SMS podía llegar dos veces a la vez (el celular lo llena solo y el cliente toca «Confirmar») y se creaban
+  dos tarjetas. Ahora cada celular tiene su propio archivo creado de forma atómica (`club/phone/…`), el código
+  se consume una sola vez y la pantalla del código manda un solo envío. El panel detecta las repetidas y las
+  **une** (se queda la más usada y recibe los sellos ganados en las demás) y rehace el directorio solo.
+- Los códigos SMS que **no** se mandan (tope por celular, por conexión/Wi-Fi o la defensa contra fraude)
+  ahora quedan en *Historial → Problemas*, con el motivo.
 
 ### Lo que puedes configurar desde el panel
 
@@ -158,8 +167,15 @@ Sellos por visita, el extra por perrito, los sellos de bienvenida, los **minutos
 pide el teléfono, los **premios** (nombre, cuántos sellos y si es para el cliente o para el perro), los
 textos de la tarjeta y el aviso de privacidad.
 
-Ahí mismo ves cuántos socios hay, cuántos sellos y premios van en 30 días, **quién no viene desde hace
-más de dos semanas**, la lista completa de socios y un botón para bajarla en CSV.
+La sección está en pestañas:
+
+- **Clientes:** cuántos socios hay, sellos y premios en 30 días, **quién no viene desde hace más de dos
+  semanas**, buscador, lista completa (y en CSV). Al tocar a un cliente: corregir nombre, perrito o celular,
+  sumar o quitar sellos con un motivo, ver todo su historial y **borrar** su tarjeta. Arriba aparecen las
+  tarjetas repetidas con el botón para unirlas.
+- **Historial:** hoy, 7, 30 o 90 días. Tarjetas nuevas, sellos dados (y a quién), premios entregados,
+  **cuánto selló cada empleado**, cambios hechos desde el panel, SMS enviados y los que no salieron.
+- **Premios y reglas**, **Empleados** y **SMS y carteras**.
 
 ### Decisiones que tomé y puedes cambiar
 
@@ -262,17 +278,28 @@ conexiones y 12 países, solo salieron los SMS permitidos por los topes y ningú
 
 En tu computadora (`npm run dev`) no se manda nada: el código aparece en pantalla.
 
-### Apple Wallet
+### Apple Wallet paso a paso
 
-Necesita una cuenta de **Apple Developer** (de pago, anual).
+Necesita una cuenta del **Apple Developer Program** (US$99 al año). No hace falta una Mac: todo se hace
+desde el navegador y con un comando en esta carpeta.
 
-1. En developer.apple.com → *Certificates, Identifiers & Profiles* → **Identifiers** → **Pass Type IDs** →
-   crea uno, p. ej. `pass.mx.boscocoffee.club`.
-2. Crea su **certificado** (Pass Type ID Certificate), descárgalo y conviértelo a PEM (certificado y llave
-   privada por separado). Descarga también el certificado intermedio **Apple WWDR G4** en PEM.
-3. En Vercel: `APPLE_PASS_TYPE_ID`, `APPLE_TEAM_ID`, `APPLE_PASS_CERT`, `APPLE_PASS_KEY`,
-   `APPLE_WWDR_CERT` (los PEM se pueden pegar tal cual o en base64) y `APPLE_PASS_KEY_PASSPHRASE` si la llave
-   tiene contraseña.
+1. **Cuenta.** En [developer.apple.com/programs/enroll](https://developer.apple.com/programs/enroll) inscríbete.
+   Como persona física Apple suele aprobar en horas o 1–2 días; como empresa pide un número D-U-N-S y tarda más.
+   El nombre que ve el cliente en el pase es «Bosco Coffee House» (lo pone el código), no el de la cuenta.
+2. **Pass Type ID.** *Certificates, Identifiers & Profiles* → **Identifiers** → (+) → **Pass Type IDs** →
+   descripción «Club Bosco», identificador `pass.mx.boscocoffee.club`.
+3. **Llave y solicitud (CSR), en tu computadora:**
+   `node dev/apple-wallet-setup.mjs csr` → crea `apple-wallet-secretos/pass.csr` y `pass.key`
+   (esa carpeta no se sube a GitHub; guarda `pass.key` en un lugar seguro).
+4. **Certificado.** *Certificates* → (+) → **Pass Type ID Certificate** → elige el Pass Type ID → sube
+   `pass.csr` → descarga `pass.cer`. Baja también el intermedio **Worldwide Developer Relations G4** de
+   [apple.com/certificateauthority](https://www.apple.com/certificateauthority/) (`AppleWWDRCAG4.cer`).
+5. **Variables:** `node dev/apple-wallet-setup.mjs env ruta\pass.cer ruta\AppleWWDRCAG4.cer` → revisa que
+   todo corresponda y escribe `apple-wallet-secretos/vercel-env.txt` con `APPLE_PASS_TYPE_ID`, `APPLE_TEAM_ID`,
+   `APPLE_PASS_CERT`, `APPLE_PASS_KEY` y `APPLE_WWDR_CERT`.
+6. (Opcional) `node dev/apple-wallet-setup.mjs test` → crea un `prueba.pkpass` firmado para abrir en un iPhone.
+7. **Vercel** → *Settings* → *Environment Variables* → pega las 5 (Production y Preview) → *Deployments* →
+   **Redeploy**. En el panel, *Club Bosco → SMS y carteras* debe decir ✅ Apple Wallet.
 
 El pase lleva la franja de sellos, el código QR para la caja y el próximo premio. Cada vez que el barista
 sella, el iPhone recibe la versión nueva y muestra «Tu tarjeta Bosco ahora tiene 5 sellos».

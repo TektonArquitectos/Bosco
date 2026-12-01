@@ -35,7 +35,17 @@ function clean(d) {
   const f = d.featured || {};
   o.featured = { show: bool(f.show), title: str(f.title, 60), cards: (Array.isArray(f.cards) ? f.cards : []).slice(0, 6).map(c => ({
     id: id(c.id), style: ['paper', 'plum', 'blush', 'wine'].includes(c.style) ? c.style : 'paper', tag: str(c.tag, 40), title: str(c.title, 60), text: str(c.text, 200),
-    price: str(c.price, 30), link: str(c.link, 60), linkText: str(c.linkText, 30), img: url(c.img), imgKind: kind(c.imgKind), img2: url(c.img2), img2Kind: kind(c.img2Kind), note: str(c.note, 120), spin: bool(c.spin)
+    price: str(c.price, 30), link: str(c.link, 60), linkText: str(c.linkText, 30), img: url(c.img), imgKind: kind(c.imgKind), img2: url(c.img2), img2Kind: kind(c.img2Kind), note: str(c.note, 120), spin: bool(c.spin),
+    /* diseño «Póster» (las tarjetas sin layout se ven como siempre) */
+    ...(c.layout === 'poster' ? {
+      layout: 'poster', title: str(c.title, 80),
+      bg: /^#[0-9a-f]{6}$/i.test(String(c.bg || '')) ? String(c.bg) : '#2E0508',
+      font: c.font === 'display' ? 'display' : 'script',
+      size: ['s', 'm', 'l'].includes(c.size) ? c.size : 'm',
+      pos: ['tl', 'tc', 'ml'].includes(c.pos) ? c.pos : 'tl',
+      imgPos: ['bc', 'br', 'r', 'big'].includes(c.imgPos) ? c.imgPos : 'bc',
+      legal: str(c.legal, 180)
+    } : {})
   })) };
   o.ribbon = (Array.isArray(d.ribbon) ? d.ribbon : []).slice(0, 12).map(t => str(t, 60)).filter(Boolean);
   const sn = d.seasonNote || {};

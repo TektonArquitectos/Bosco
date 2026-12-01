@@ -3,6 +3,7 @@ node_modules/
 .vercel/
 .DS_Store
 .local-club/
+apple-wallet-secretos/
 
 .vercel
 .env*

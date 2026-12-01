@@ -197,7 +197,9 @@ export default async function handler(req, res) {
         if ((cfg.askPhone || phone) && !validPhone(phone)) return send(res, 400, { ok: false, error: 'telefono' }, NO_STORE);
         const owner = phone ? await phoneOwner(phone) : null;
         if (owner) return send(res, 409, { ok: false, error: 'telefono-existe', code: owner }, NO_STORE);
-        const c = await createMember({ name: who.name, pet: who.pet, phone });
+        let c;
+        try { c = await createMember({ name: who.name, pet: who.pet, phone }); }
+        catch (e) { if (e && e.code === 'telefono-existe') return send(res, 409, { ok: false, error: 'telefono-existe', code: e.owner }, NO_STORE); throw e; }
         m = c.member; secret = c.secret; created = true;
         pushHistory(m, { t: new Date().toISOString(), type: 'note', n: 0, who: me.name, label: 'Alta en caja' });
         await writeMember(m);

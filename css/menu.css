@@ -5,6 +5,9 @@
 
 @font-face{font-family:"Amatic SC";font-style:normal;font-weight:700;font-display:swap;src:url("../fonts/amatic-sc-latin-700-normal.woff2") format("woff2")}
 @font-face{font-family:"Poppins";font-style:normal;font-weight:400;font-display:swap;src:url("../fonts/poppins-latin-400-normal.woff2") format("woff2")}
+/* las de las tarjetas «Póster» (SIL Open Font License): solo se descargan si hay una en el menú */
+@font-face{font-family:"Pinyon Script";font-style:normal;font-weight:400;font-display:swap;src:url("../fonts/pinyon-script-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Oswald";font-style:normal;font-weight:500;font-display:swap;src:url("../fonts/oswald-latin-500-normal.woff2") format("woff2")}
 @font-face{font-family:"Poppins";font-style:italic;font-weight:400;font-display:swap;src:url("../fonts/poppins-latin-400-italic.woff2") format("woff2")}
 @font-face{font-family:"Poppins";font-style:normal;font-weight:500;font-display:swap;src:url("../fonts/poppins-latin-500-normal.woff2") format("woff2")}
 @font-face{font-family:"Poppins";font-style:italic;font-weight:500;font-display:swap;src:url("../fonts/poppins-latin-500-italic.woff2") format("woff2")}
@@ -188,6 +191,40 @@ a{-webkit-tap-highlight-color:transparent}
 .card-link{display:inline-flex;align-items:center;min-height:40px;padding:0 15px;white-space:nowrap;border:1.5px solid currentColor;border-radius:99px;font-weight:600;font-size:13px;text-decoration:none}
 .card-link:active{transform:scale(.96)}
 .card-note{font-size:12.5px;font-style:italic}
+/* tarjeta «Póster»: fondo de color a todo lo ancho, título en letra elegante, foto grande y leyenda al pie */
+.card--poster{--pbg:#2E0508;--pfg:#FFFCF7;flex-basis:76%;aspect-ratio:4/5;min-height:0;gap:0;padding:24px 20px 26px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(120% 70% at 78% 8%,rgba(255,255,255,.09),transparent 62%),radial-gradient(90% 60% at 50% 110%,rgba(0,0,0,.32),transparent 70%),var(--pbg);color:var(--pfg)}
+.card--poster.on-light{--pfg:var(--oxblood)}
+.poster-txt{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:9px;max-width:74%}
+.ps-tc .poster-txt{align-self:center;align-items:center;max-width:96%;text-align:center}
+.ps-ml .poster-txt{margin-top:24%;max-width:64%}
+.pi-r .poster-txt{max-width:58%}
+.card--poster h3{font:400 44px/.98 "Pinyon Script","Snell Roundhand","Apple Chancery","URW Chancery L",cursive;text-transform:none;letter-spacing:0;text-wrap:balance;text-shadow:0 2px 14px rgba(0,0,0,.28)}
+.card--poster.on-light h3{text-shadow:none}
+.card--poster.pt-s h3{font-size:34px}
+.card--poster.pt-l h3{font-size:56px;line-height:.94}
+.card--poster.pf-display h3{font:700 48px/.9 var(--f-display);text-transform:uppercase;letter-spacing:.01em}
+.card--poster.pf-display.pt-s h3{font-size:38px}
+.card--poster.pf-display.pt-l h3{font-size:60px}
+.card--poster .poster-sub{max-width:240px;font:500 11.5px/1.4 "Oswald","Arial Narrow","Roboto Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.card--poster .card-tag{margin-bottom:2px}
+.card--poster .card-foot{width:auto;margin-top:4px;padding-top:4px;gap:12px}
+.card--poster .card-price{font-size:19px}
+.card--poster .card-link{min-height:36px;padding:0 13px;font-size:12px}
+.card--poster .card-note{font-size:11.5px}
+.poster-art{position:absolute;z-index:1;left:9%;right:9%;top:40%;bottom:18px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;
+  transform:translate3d(calc(var(--p,0) * -16px),0,0) scale(calc(1 - var(--a,0) * .05))}
+.poster-art img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.poster-art img.cut{filter:drop-shadow(0 16px 22px rgba(0,0,0,.4))}
+.poster-art img.photo{border-radius:20px;box-shadow:0 16px 30px rgba(0,0,0,.35)}
+.pi-br .poster-art{left:30%;right:-5%;top:36%;bottom:16px;justify-content:flex-end}
+.pi-r .poster-art{left:44%;right:-7%;top:12%;bottom:22px;justify-content:flex-end;align-items:center}
+.pi-big .poster-art{left:0;right:0;top:34%;bottom:0}
+.pi-big .poster-art img{width:100%;height:100%;object-position:50% 100%}
+.pi-big .poster-art img.photo{object-fit:cover;object-position:50% 40%;border-radius:0;box-shadow:none;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 24%);mask-image:linear-gradient(to bottom,transparent,#000 24%)}
+.ps-tc.pi-bc .poster-art,.ps-tc.pi-big .poster-art{top:44%}
+.card--poster .poster-legal{position:absolute;z-index:3;left:14px;right:14px;bottom:8px;margin:0;font:500 6.6px/1.3 "Oswald","Arial Narrow",sans-serif;letter-spacing:.09em;text-transform:uppercase;text-align:center;opacity:.8}
+.pi-big .poster-legal{text-shadow:0 1px 4px rgba(0,0,0,.6)}
 .cons-dots{display:flex;justify-content:center;gap:7px;padding-bottom:4px}
 .cons-dots i{width:7px;height:7px;border-radius:99px;background:var(--ink-hair);transition:width .3s ease,background .3s ease}
 .cons-dots i.on{width:22px;background:var(--ink)}

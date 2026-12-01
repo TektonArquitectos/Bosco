@@ -308,7 +308,7 @@
   var I = W.BoscoSeasons.icons;
   function secSeason() {
     var cur = state.draft.season || 'normal';
-    return secWrap('season', 'Temporada', 'Un clic cambia el look de todo el menú: figuras, animaciones y detalles sobre las fotos.',
+    return secWrap('season', 'Decoración de temporada', 'Navidad, primavera, Halloween… Un clic cambia los adornos de todo el menú.',
       '<div class="seasons">' + SEASONS.map(function (s) { return '<button type="button" class="season-opt' + (s.id === cur ? ' on' : '') + '" data-act="season" data-id="' + s.id + '"><span class="ico">' + s.icon + '</span>' + esc(s.name) + '<small>' + esc(s.desc) + '</small></button>'; }).join('') + '</div>'
       + '<p class="help">La temporada se aplica a todos los celulares cuando publiques. El texto de la cinta y el aviso de bebidas de temporada se editan abajo.</p>');
   }
@@ -339,25 +339,27 @@
       + '<span class="cat-thumb"><img src="' + esc(catThumb(c)) + '" alt=""></span><span class="cat-name">' + esc(c.name || 'Sin nombre') + '</span><span class="cat-n">' + c.items.length + (c.items.length === 1 ? ' producto' : ' productos') + (c.items.some(function (x) { return x.hidden; }) ? ' · ' + c.items.filter(function (x) { return x.hidden; }).length + ' oculto(s)' : '') + '</span>'
       + '<span class="cat-tools"><button type="button" class="ibtn ibtn--sm" data-act="moveCat" data-i="' + ci + '" data-dir="-1" title="Subir" aria-label="Subir categoría">↑</button><button type="button" class="ibtn ibtn--sm" data-act="moveCat" data-i="' + ci + '" data-dir="1" title="Bajar" aria-label="Bajar categoría">↓</button></span></summary>'
       + '<div class="cat-body">'
-      + '<div class="row row--3">' + field('Nombre de la categoría', inp(base + '.name', c.name, 'Ej. Bebidas calientes')) + field('Nombre corto (barra)', inp(base + '.chip', c.chip, 'Ej. Calientes')) + field('Parte del menú', sel(base + '.group', c.group || 'bebidas', [['bebidas', 'Bebidas (arriba)'], ['alimentos', 'Alimentos y postres (abajo)']])) + '</div>'
-      + '<div class="row row--3">' + field('Tamaño 1 (opcional)', inp(base + '.sizes.0', (c.sizes || [])[0] || '', 'Ej. 12 oz')) + field('Tamaño 2 (opcional)', inp(base + '.sizes.1', (c.sizes || [])[1] || '', 'Ej. 16 oz')) + '<div class="help" style="align-self:end;padding-bottom:10px">Con dos tamaños cada producto tiene dos precios. Déjalos vacíos si no aplica.</div></div>'
+      + '<div class="row row--3">' + field('Nombre de la categoría', inp(base + '.name', c.name, 'Ej. Bebidas calientes')) + field('Nombre corto', inp(base + '.chip', c.chip, 'Ej. Calientes'), 'El que sale en la barra de arriba del menú.') + field('¿En qué parte del menú va?', sel(base + '.group', c.group || 'bebidas', [['bebidas', 'Con las bebidas (arriba)'], ['alimentos', 'Con alimentos y postres (abajo)']])) + '</div>'
+      + '<h4>Productos</h4>'
+      + (two ? '<div class="cols"><span class="c1">' + esc(sizes[0]) + '</span><span class="c2">' + esc(sizes[1]) + '</span></div>' : '')
+      + '<div class="items" data-ci="' + ci + '">' + (items || '<div class="empty-cat">Todavía no hay productos en esta categoría.</div>') + '</div>'
+      + '<p class="help" style="margin-top:-6px">El interruptor verde muestra u oculta el producto (por ejemplo, si se acabó). Con <b>⋯</b> lo mueves de lugar, lo cambias de categoría o lo eliminas.</p>'
+      + '<button type="button" class="btn btn--sm item-add" data-act="addItem" data-ci="' + ci + '">+ Agregar producto</button>'
       + '<h4>Imagen de la categoría</h4>'
       + '<div class="imgpick"><button type="button" class="imgbtn has' + (kindOf(catThumb(c), a.kind) === 'cut' ? ' is-cut' : '') + '" data-act="img" data-path="' + base + '.art.img" data-kind="' + base + '.art.kind" title="Subir una foto"><img src="' + esc(catThumb(c)) + '" alt=""></button>'
       + '<div style="display:grid;gap:8px;flex:1;min-width:0"><label class="field"><span>Dibujo o foto de la casa</span>' + sel(base + '.art.preset', a.preset || 'pasteles', PRESETS.map(function (p) { return [p[0], p[1]]; })) + '</label>'
       + '<span class="acts"><button type="button" class="btn btn--ghost btn--sm" data-act="img" data-path="' + base + '.art.img" data-kind="' + base + '.art.kind">Subir mi propia foto</button>' + (a.img ? '<button type="button" class="btn btn--ghost btn--sm" data-act="imgclear" data-path="' + base + '.art.img" data-kind="' + base + '.art.kind">Quitar mi foto y usar el dibujo</button>' : '') + '</span>'
       + '<div class="help">Una foto normal aparece en un arco; un PNG sin fondo flota como las fotos originales.</div></div></div>'
-      + '<h4>Productos</h4>'
-      + (two ? '<div class="cols"><span class="c1">' + esc(sizes[0]) + '</span><span class="c2">' + esc(sizes[1]) + '</span></div>' : '')
-      + '<div class="items" data-ci="' + ci + '">' + (items || '<div class="empty-cat">Todavía no hay productos en esta categoría.</div>') + '</div>'
-      + '<button type="button" class="btn btn--sm item-add" data-act="addItem" data-ci="' + ci + '">+ Agregar producto</button>'
-      + '<h4>Línea extra al final (opcional)</h4>'
-      + '<div class="row row--2">' + field('Texto', inp(base + '.extra.n', (c.extra && c.extra.n) || '', 'Ej. Agrega foam a tu bebida')) + field('Costo extra', price(base + '.extra.p', c.extra ? c.extra.p : null, '15')) + '</div>'
-      + '<div><button type="button" class="btn btn--danger btn--sm" data-act="delCat" data-i="' + ci + '">Eliminar esta categoría</button></div>'
+      + more('cat:' + c.id,
+        '<div class="row row--3">' + field('Tamaño 1', inp(base + '.sizes.0', (c.sizes || [])[0] || '', 'Ej. 12 oz')) + field('Tamaño 2', inp(base + '.sizes.1', (c.sizes || [])[1] || '', 'Ej. 16 oz')) + '<div class="help" style="align-self:end;padding-bottom:10px">Con dos tamaños, cada producto lleva dos precios. Déjalos vacíos si no aplica.</div></div>'
+        + '<div class="row row--2">' + field('Nota al final de la lista', inp(base + '.extra.n', (c.extra && c.extra.n) || '', 'Ej. Agrega foam a tu bebida')) + field('Costo de esa nota', price(base + '.extra.p', c.extra ? c.extra.p : null, '15')) + '</div>',
+        'Más opciones: tamaños (12 oz / 16 oz) y nota al final' + (two || (c.extra && c.extra.n) ? ' · <b>en uso</b>' : ''))
+      + '<div class="danger-zone"><button type="button" class="btn btn--danger btn--sm" data-act="delCat" data-i="' + ci + '">Eliminar la categoría «' + esc(c.name || 'sin nombre') + '» y sus productos</button></div>'
       + '</div></details>';
   }
   function secProducts() {
     var cats = state.draft.categories.map(catHTML).join('');
-    return secWrap('products', 'Productos y precios', 'Toca una categoría para abrirla. Cambia nombres, precios, fotos; agrega, oculta o quita productos.',
+    return secWrap('products', 'Productos y precios', 'Toca una categoría para abrirla. Ahí cambias nombres, precios y fotos, y agregas, ocultas o quitas productos.',
       '<div class="cats">' + cats + '</div><div><button type="button" class="btn btn--sm" data-act="addCat">+ Agregar categoría</button></div>');
   }
   function linkOptions() {
@@ -366,22 +368,92 @@
     state.draft.categories.forEach(function (c) { o.push(['cat-' + c.id, c.name]); });
     return o;
   }
+  /* «Más opciones»: lo que casi nunca se toca queda plegado (recuerda si lo dejaste abierto) */
+  function more(key, body, label) {
+    return '<details class="more" data-more="' + esc(key) + '"' + (state.open['more:' + key] ? ' open' : '') + '><summary>' + (label || 'Más opciones') + '</summary><div class="more-body">' + body + '</div></details>';
+  }
+  /* segmentos: botones grandes en lugar de una lista desplegable (para opciones de 2 a 4) */
+  function seg(path, val, options) {
+    return '<span class="seg" role="radiogroup">' + options.map(function (o) {
+      var on = String(o[0]) === String(val);
+      return '<button type="button" class="seg-b' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-act="seg" data-path="' + path + '" data-v="' + esc(o[0]) + '">' + o[1] + '</button>';
+    }).join('') + '</span>';
+  }
+  /* la tarjeta tal cual se ve en el menú, en chiquito */
+  function cardPreviewDoc(c) {
+    var html = W.BoscoCards ? W.BoscoCards.cardHTML(c, 0) : '';
+    return '<!doctype html><html lang="es" data-season="' + esc(state.draft.season || 'normal') + '"><head><meta charset="utf-8"><link rel="stylesheet" href="css/menu.css"><link rel="stylesheet" href="css/seasons.css">'
+      + '<style>html,body{margin:0;background:transparent;overflow:hidden}.cons-track{padding:' + (c.layout === 'poster' ? '0' : '52px') + ' 0 0;overflow:visible;display:block}.card{width:300px;max-width:none}.card-link{pointer-events:none}</style>'
+      + '</head><body><div class="cons-track" id="t">' + html + '</div></body></html>';
+  }
+  var previewT = {};
+  function refreshCardPreview(k) {
+    clearTimeout(previewT[k]);
+    previewT[k] = setTimeout(function () {
+      var c = state.draft.featured && state.draft.featured.cards[k];
+      var fr = $('.card-ed[data-k="' + k + '"] .card-pv iframe');
+      if (!c || !fr) return;
+      try {
+        var t = fr.contentDocument && fr.contentDocument.getElementById('t');
+        if (t && (c.layout === 'poster') === !!$('.card--poster', t)) {
+          fr.contentDocument.documentElement.setAttribute('data-season', state.draft.season || 'normal');
+          t.innerHTML = W.BoscoCards.cardHTML(c, 0);
+          return;
+        }
+      } catch (e) { /* abajo se recarga entera */ }
+      fr.srcdoc = cardPreviewDoc(c);
+    }, 180);
+  }
+  function posterDefaults(c) {
+    var D = (W.BoscoCards && W.BoscoCards.posterDefaults) || { bg: '#2E0508', font: 'script', size: 'm', pos: 'tl', imgPos: 'bc' };
+    c.layout = 'poster';
+    ['bg', 'font', 'size', 'pos', 'imgPos'].forEach(function (k) { if (!c[k]) c[k] = D[k]; });
+    if (c.legal == null) c.legal = '';
+    return c;
+  }
+  var POS_TXT = [['tl', 'Arriba a la izquierda'], ['tc', 'Arriba al centro'], ['ml', 'En medio, a la izquierda']];
+  var POS_IMG = [['bc', 'Abajo al centro'], ['br', 'Abajo a la derecha'], ['r', 'A la derecha'], ['big', 'Grande (toda la parte de abajo)']];
+  function cardEditor(c, k) {
+    var b = 'featured.cards.' + k, poster = c.layout === 'poster';
+    var head = '<div class="card-ed-h"><b>' + esc(String(c.title || 'Tarjeta ' + (k + 1)).replace(/\n/g, ' ')) + '</b>'
+      + '<button type="button" class="ibtn ibtn--sm" data-act="moveCard" data-i="' + k + '" data-dir="-1" title="Mover antes" aria-label="Mover antes">←</button><button type="button" class="ibtn ibtn--sm" data-act="moveCard" data-i="' + k + '" data-dir="1" title="Mover después" aria-label="Mover después">→</button>'
+      + '<button type="button" class="btn btn--danger btn--sm" data-act="delCard" data-i="' + k + '">Eliminar tarjeta</button></div>';
+    var layout = field('Diseño de la tarjeta', seg(b + '.layout', poster ? 'poster' : '', [['', 'Clásica'], ['poster', 'Póster']]),
+      poster ? 'Fondo de color, título en letra elegante y la foto grande, como los anuncios de temporada.' : 'Foto o dibujo flotando arriba y el título con la letra del menú.');
+    var extras = '<div class="row row--3">' + field('Precio (opcional)', inp(b + '.price', c.price, 'Ej. desde $65')) + field('Botón lleva a', sel(b + '.link', c.link || '', linkOptions())) + field('Texto del botón', inp(b + '.linkText', c.linkText, 'Ej. Ver panadería')) + '</div>'
+      + '<div class="row row--2">' + field('Etiqueta arriba del título', inp(b + '.tag', c.tag, 'Ej. Nuevo'), 'Un globito con una palabra. Déjalo vacío si no lo quieres.') + field('Nota pequeña', inp(b + '.note', c.note, 'Ej. Pregunta disponibilidad en barra.')) + '</div>';
+    var body;
+    if (poster) {
+      var bg = c.bg || W.BoscoCards.posterDefaults.bg;
+      var sw = (W.BoscoCards ? W.BoscoCards.posterBG : []).map(function (p) {
+        return '<button type="button" class="swatch' + (String(bg).toLowerCase() === p[0].toLowerCase() ? ' on' : '') + '" data-act="bgPreset" data-path="' + b + '.bg" data-v="' + p[0] + '" style="background:' + p[0] + '" title="' + esc(p[1]) + '" aria-label="' + esc(p[1]) + '"></button>';
+      }).join('');
+      body = field('Título', txt(b + '.title', c.title, 'Ej. Tiramisu\nLatte', 2), 'Para partirlo en dos renglones, presiona Enter donde quieras el corte.')
+        + field('Texto debajo del título', inp(b + '.text', c.text, 'Ej. Latte con crema, cacao y galleta soletilla.'), 'Sale en mayúsculas, cortito, como en los anuncios.')
+        + imgpick(b + '.img', b + '.imgKind', c.img, c.imgKind, { label: 'Foto del producto', removable: true, help: 'Lo mejor es un PNG sin fondo (la bebida recortada): flota sobre el color. Una foto normal sale con esquinas redondas.' })
+        + '<div class="field"><span>Color de fondo</span><span class="swatches">' + sw + '<label class="swatch swatch--pick" title="Elegir otro color"><input type="color" data-path="' + b + '.bg" value="' + esc(bg) + '" aria-label="Elegir otro color"><span>Otro</span></label></span></div>'
+        + '<div class="row row--2">' + field('Letra del título', seg(b + '.font', c.font || 'script', [['script', '<span style="font:400 20px/1 \'Pinyon Script\',cursive">Elegante</span>'], ['display', '<span style="font:700 19px/1 var(--f-display);text-transform:uppercase">Como el menú</span>']]))
+        + field('Tamaño del título', seg(b + '.size', c.size || 'm', [['s', 'Chico'], ['m', 'Mediano'], ['l', 'Grande']])) + '</div>'
+        + '<div class="row row--2">' + field('¿Dónde va el texto?', sel(b + '.pos', c.pos || 'tl', POS_TXT)) + field('¿Dónde va la foto?', sel(b + '.imgPos', c.imgPos || 'bc', POS_IMG)) + '</div>'
+        + field('Leyenda chiquita al pie (opcional)', inp(b + '.legal', c.legal, 'Ej. Imágenes con fines ilustrativos. Sujeto a disponibilidad.'))
+        + more('card:' + c.id, extras, 'Más opciones: precio, botón, etiqueta');
+    } else {
+      body = '<div class="row row--2">' + field('Título', inp(b + '.title', c.title, 'Ej. Croissants y roles')) + field('Color de la tarjeta', sel(b + '.style', c.style || 'paper', [['paper', 'Crema'], ['plum', 'Ciruela (oscuro)'], ['blush', 'Rosa'], ['wine', 'Vino']])) + '</div>'
+        + field('Texto', inp(b + '.text', c.text, 'Una línea que antoje'))
+        + imgpick(b + '.img', b + '.imgKind', c.img, c.imgKind, { label: 'Imagen', removable: true })
+        + more('card:' + c.id, extras + imgpick(b + '.img2', b + '.img2Kind', c.img2, c.img2Kind, { label: 'Segunda imagen (opcional)', removable: true, help: 'Con dos imágenes se muestran juntas, como el pan de muerto.' }), 'Más opciones: precio, botón, etiqueta, segunda imagen');
+    }
+    return '<div class="card-ed" data-card="' + esc(c.id) + '" data-k="' + k + '">' + head
+      + '<div class="card-ed-grid"><div class="card-pv' + (poster ? ' is-poster' : '') + '" aria-hidden="true"><iframe tabindex="-1" title="Vista previa de la tarjeta" srcdoc="' + esc(cardPreviewDoc(c)) + '"></iframe><span>Así se verá</span></div>'
+      + '<div class="card-ed-f">' + layout + body + '</div></div></div>';
+  }
   function secFeatured() {
     var f = state.draft.featured || { cards: [] };
-    var cards = (f.cards || []).map(function (c, k) {
-      var b = 'featured.cards.' + k;
-      return '<div class="card-ed" data-card="' + esc(c.id) + '"><div class="card-ed-h"><b>' + esc(c.title || 'Tarjeta ' + (k + 1)) + '</b>'
-        + '<button type="button" class="ibtn ibtn--sm" data-act="moveCard" data-i="' + k + '" data-dir="-1" aria-label="Mover antes">←</button><button type="button" class="ibtn ibtn--sm" data-act="moveCard" data-i="' + k + '" data-dir="1" aria-label="Mover después">→</button><button type="button" class="ibtn ibtn--sm ibtn--danger" data-act="delCard" data-i="' + k + '" aria-label="Eliminar tarjeta">🗑</button></div>'
-        + '<div class="row row--3">' + field('Etiqueta (opcional)', inp(b + '.tag', c.tag, 'Ej. Nuestro sello')) + field('Título', inp(b + '.title', c.title, 'Ej. Croissants y roles')) + field('Color', sel(b + '.style', c.style || 'paper', [['paper', 'Crema'], ['plum', 'Ciruela (oscuro)'], ['blush', 'Rosa'], ['wine', 'Vino']])) + '</div>'
-        + field('Texto', inp(b + '.text', c.text, 'Una línea que antoje'))
-        + '<div class="row row--3">' + field('Precio (texto libre)', inp(b + '.price', c.price, 'Ej. desde $65')) + field('Botón lleva a', sel(b + '.link', c.link || '', linkOptions())) + field('Texto del botón', inp(b + '.linkText', c.linkText, 'Ej. Ver panadería')) + '</div>'
-        + field('Nota pequeña (opcional)', inp(b + '.note', c.note, 'Ej. Pregunta precio y disponibilidad en barra.'))
-        + '<div class="row row--2">' + imgpick(b + '.img', b + '.imgKind', c.img, c.imgKind, { label: 'Imagen', removable: true }) + imgpick(b + '.img2', b + '.img2Kind', c.img2, c.img2Kind, { label: 'Segunda imagen (opcional)', removable: true, help: 'Con dos imágenes se muestran juntas, como el pan de muerto.' }) + '</div>'
-        + '</div>';
-    }).join('');
-    return secWrap('featured', 'Los consentidos', 'Las tarjetas que se deslizan al inicio del menú.',
-      '<div class="hint-row">' + tog('featured.show', f.show, 'Mostrar esta sección') + field('Título', inp('featured.title', f.title || 'Los consentidos')) + '</div>'
-      + '<div style="display:grid;gap:12px">' + cards + '</div>' + ((f.cards || []).length < 6 ? '<div><button type="button" class="btn btn--sm" data-act="addCard">+ Agregar tarjeta</button></div>' : ''));
+    var cards = (f.cards || []).map(cardEditor).join('');
+    return secWrap('featured', 'Los consentidos', 'Las tarjetas grandes que se deslizan al inicio del menú (promociones, temporada, lo más rico).',
+      '<div class="hint-row">' + tog('featured.show', f.show, 'Mostrar esta sección en el menú') + field('Título de la sección', inp('featured.title', f.title || 'Los consentidos')) + '</div>'
+      + '<div style="display:grid;gap:14px">' + (cards || '<div class="empty-cat">Todavía no hay tarjetas. Agrega una.</div>') + '</div>'
+      + ((f.cards || []).length < 6 ? '<div class="hint-row"><button type="button" class="btn btn--sm" data-act="addCard">+ Agregar tarjeta clásica</button><button type="button" class="btn btn--sm btn--wine" data-act="addCard" data-layout="poster">+ Agregar tarjeta póster</button><span class="help">Caben hasta 6.</span></div>' : '<p class="help">Ya tienes 6 tarjetas, el máximo. Elimina una para agregar otra.</p>'));
   }
   function secHero() {
     var b = state.draft.brand, h = state.draft.hero;
@@ -402,9 +474,9 @@
       '<div class="hint-row">' + tog('perso.show', p.show, 'Mostrar esta sección') + '</div>'
       + '<div class="row row--2">' + field('Título', inp('perso.title', p.title, 'Personaliza tu bebida')) + field('Precio extra (sello)', inp('perso.price', p.price, '+$20')) + '</div>'
       + field('Texto principal', inp('perso.lead', p.lead, 'Envía tu imagen y disfruta…'))
-      + '<div class="row row--2">' + field('Nota en negritas', inp('perso.note', p.note, 'Costo extra +$20, en productos seleccionados.')) + field('Nota secundaria', inp('perso.note2', p.note2, 'Pregunta en barra cómo enviar tu imagen.')) + '</div>'
       + '<div class="row row--2">' + imgpick('perso.polaroid', '', p.polaroid, 'photo', { label: 'Imagen del marquito' }) + imgpick('perso.cup', 'perso.cupKind', p.cup, p.cupKind, { label: 'La taza' }) + '</div>'
-      + field('Texto bajo el marquito', inp('perso.polaroidCaption', p.polaroidCaption, 'tu imagen')));
+      + more('perso', '<div class="row row--2">' + field('Nota en negritas', inp('perso.note', p.note, 'Costo extra +$20, en productos seleccionados.')) + field('Nota secundaria', inp('perso.note2', p.note2, 'Pregunta en barra cómo enviar tu imagen.')) + '</div>'
+        + field('Texto bajo el marquito', inp('perso.polaroidCaption', p.polaroidCaption, 'tu imagen')), 'Más opciones: notas y texto del marquito'));
   }
   function secVitrina() {
     var v = state.draft.vitrina || {};
@@ -437,12 +509,25 @@
   }
   function secRibbon() {
     var r = state.draft.ribbon || [];
-    return secWrap('ribbon', 'Cinta de frases', 'La cinta color vino que corre debajo de los consentidos. Una frase por línea.',
+    return secWrap('ribbon', 'Cinta de frases', 'La cinta color vino que se mueve debajo de los consentidos. Escribe una frase por renglón.',
       txt('ribbon', r.join('\n'), 'Coffee, please\nGood days start here', 5).replace('data-path="ribbon"', 'data-path="ribbon" data-type="lines"'));
   }
+  /* cómo se usa el panel, en tres pasos; y títulos que agrupan las secciones por lo que cambian */
+  function guide() {
+    return '<div class="guide"><b>Cómo se usa:</b>'
+      + '<span><i>1</i> Abre una sección y cambia lo que quieras.</span>'
+      + '<span><i>2</i> Mira cómo queda en «Vista previa».</span>'
+      + '<span><i>3</i> Toca <b>Publicar</b> para que tus clientes lo vean. Mientras no publiques, nadie ve los cambios.</span></div>';
+  }
+  function group(t, d2) { return '<h3 class="ed-group">' + t + (d2 ? '<small>' + d2 + '</small>' : '') + '</h3>'; }
   function renderEditor() {
     var y = W.pageYOffset;
-    $('#editor').innerHTML = secSeason() + secProducts() + secFeatured() + secHero() + secNote() + secPerso() + secVitrina() + secPet() + secVisit() + secRibbon();
+    $('#editor').innerHTML = guide()
+      + group('Lo que más cambias', 'Precios, productos y las tarjetas de inicio.') + secProducts() + secFeatured()
+      + group('Cómo se ve el menú', 'Decoración, portada y avisos.') + secSeason() + secHero() + secRibbon() + secNote()
+      + group('Secciones especiales', 'Se pueden mostrar u ocultar.') + secPerso() + secVitrina() + secPet()
+      + group('Datos de la cafetería', 'Dirección, redes y horario.') + secVisit()
+      + (W.BoscoClubAdmin ? group('Club Bosco', 'La tarjeta de sellos. Se guarda aparte, con su propio botón.') : '');
     /* el Club trae su propio nodo y sus propios datos: se vuelve a colgar sin perder lo cargado */
     if (W.BoscoClubAdmin) W.BoscoClubAdmin.attach($('#editor'));
     W.scrollTo(0, y);
@@ -472,6 +557,7 @@
     var t = e.target;
     if (t.classList.contains('sec')) state.open[t.getAttribute('data-sec')] = t.open;
     else if (t.classList.contains('cat')) state.open['cat:' + t.getAttribute('data-cat')] = t.open;
+    else if (t.classList.contains('more')) state.open['more:' + t.getAttribute('data-more')] = t.open;
     writeLS(OPEN_KEY, state.open);
   }, true);
   function onField(t, isChange) {
@@ -491,7 +577,9 @@
   }
   function afterField(p, t, v) {
     var m;
-    if ((m = /^categories\.(\d+)\.(name|chip)$/.exec(p))) {
+    var fm = /^featured\.cards\.(\d+)\./.exec(p);
+    if (fm) refreshCardPreview(+fm[1]);
+    if ((m =/^categories\.(\d+)\.(name|chip)$/.exec(p))) {
       var cat = state.draft.categories[+m[1]];
       if (m[2] === 'name') { var nm = $('.cat[data-cat="' + cat.id + '"] .cat-name'); if (nm) nm.textContent = v || 'Sin nombre'; }
     } else if ((m = /^categories\.(\d+)\.sizes\.(\d)$/.exec(p))) {
@@ -510,7 +598,7 @@
     } else if ((m = /^hours\.(\d)\.closed$/.exec(p))) {
       var hr = t.closest('.hrow'); if (hr) hr.classList.toggle('closed', !!v);
     } else if (/^featured\.cards\.\d+\.title$/.test(p)) {
-      var ce = t.closest('.card-ed'); if (ce) $('b', ce).textContent = v || 'Tarjeta';
+      var ce = t.closest('.card-ed'); if (ce) $('.card-ed-h b', ce).textContent = String(v || 'Tarjeta').replace(/\n/g, ' ');
     } else if (p === 'perso.show' || /^categories\.\d+\.(name|id)$/.test(p)) {
       scheduleRerender('featured');
     }
@@ -530,7 +618,11 @@
     var b = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!b || !editor.contains(b)) return;
     var act = b.getAttribute('data-act');
-    if (act === 'season') { pushUndo(); state.draft.season = b.getAttribute('data-id'); $$('.season-opt').forEach(function (x) { x.classList.toggle('on', x === b); }); changed(); return; }
+    if (act === 'season') {
+      pushUndo(); state.draft.season = b.getAttribute('data-id'); $$('.season-opt').forEach(function (x) { x.classList.toggle('on', x === b); });
+      (state.draft.featured && state.draft.featured.cards || []).forEach(function (_, k) { refreshCardPreview(k); });
+      changed(); return;
+    }
     if (act === 'img') { pickFor(b); return; }
     if (act === 'imgclear') { pushUndo(); setPath(state.draft, b.getAttribute('data-path'), ''); if (b.getAttribute('data-kind')) setPath(state.draft, b.getAttribute('data-kind'), ''); renderSec(secOf(b)); changed(); return; }
     if (act === 'addDesc') { state.desc[b.getAttribute('data-id')] = true; renderSec('products'); var ta = $('.item[data-item="' + b.getAttribute('data-id') + '"] textarea'); if (ta) ta.focus(); return; }
@@ -568,12 +660,40 @@
     if (act === 'addCard') {
       pushUndo();
       var f = state.draft.featured;
-      f.cards.push({ id: uid('card'), style: 'paper', tag: '', title: 'Nueva tarjeta', text: '', price: '', link: '', linkText: '', img: '', imgKind: '', img2: '', note: '' });
-      renderSec('featured'); changed(); return;
+      var nc2 = { id: uid('card'), style: 'paper', tag: '', title: 'Nueva tarjeta', text: '', price: '', link: '', linkText: '', img: '', imgKind: '', img2: '', note: '' };
+      if (b.getAttribute('data-layout') === 'poster') { posterDefaults(nc2); nc2.title = 'Nueva\nbebida'; nc2.text = 'Describe la bebida en una línea.'; nc2.legal = 'Imágenes con fines ilustrativos. Sujeto a disponibilidad de productos.'; }
+      f.cards.push(nc2);
+      state.open.featured = true;
+      renderSec('featured');
+      var ne = $('.card-ed[data-card="' + nc2.id + '"]'); if (ne) ne.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      changed(); return;
     }
     if (act === 'delCard') {
-      if (!confirm('¿Eliminar esta tarjeta?')) return;
+      var dc = state.draft.featured.cards[+b.getAttribute('data-i')];
+      if (!confirm('¿Eliminar la tarjeta «' + String((dc && dc.title) || 'sin título').replace(/\n/g, ' ') + '»? Si te equivocas, usa el botón Deshacer.')) return;
       pushUndo(); state.draft.featured.cards.splice(+b.getAttribute('data-i'), 1); renderSec('featured'); changed(); return;
+    }
+    if (act === 'seg') {
+      var sp = b.getAttribute('data-path'), sv = b.getAttribute('data-v');
+      if (String(getPath(state.draft, sp) || '') === sv) return;
+      pushUndo();
+      setPath(state.draft, sp, sv);
+      var lm = /^featured\.cards\.(\d+)\.layout$/.exec(sp);
+      if (lm) { if (sv === 'poster') posterDefaults(state.draft.featured.cards[+lm[1]]); renderSec('featured'); }
+      else {
+        $$('.seg-b', b.parentNode).forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+        afterField(sp, b, sv);
+      }
+      changed(); return;
+    }
+    if (act === 'bgPreset') {
+      pushUndo();
+      var bp = b.getAttribute('data-path');
+      setPath(state.draft, bp, b.getAttribute('data-v'));
+      $$('.swatch', b.parentNode).forEach(function (x) { x.classList.toggle('on', x === b); });
+      var pk = $('input[type=color]', b.parentNode); if (pk) pk.value = b.getAttribute('data-v');
+      afterField(bp, b, b.getAttribute('data-v'));
+      changed(); return;
     }
     if (act === 'moveCard') {
       var k = +b.getAttribute('data-i'), dr = +b.getAttribute('data-dir'), cs = state.draft.featured.cards, kk = k + dr;

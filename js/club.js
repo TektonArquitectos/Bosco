@@ -308,16 +308,23 @@
         else toast('Te mandamos un código nuevo.', 'ok');
       }, function () { re.disabled = false; fail('Sin conexión.'); });
     });
+    /* Un solo envío a la vez: el iPhone llena el código solo (y a veces dispara el evento dos veces), Android lo
+       lee del SMS, y además el cliente toca «Confirmar». Antes cada uno mandaba su propia petición y podían
+       crearse dos tarjetas con el mismo celular. */
+    var sending = false, done = false;
     function submit() {
+      if (sending || done) return;
       var code = digits(input.value).slice(0, 6);
       if (code.length !== 6) return fail('Escribe los 6 dígitos.');
+      sending = true;
       go.disabled = true; go.textContent = 'Revisando…';
       o.submit(code).then(function (bad) {
+        sending = false;
+        if (!bad) { done = true; clearInterval(tick); stopOtp(); return; }
         if (!go.isConnected) return;
         go.disabled = false; go.innerHTML = I.check + ' Confirmar';
-        if (bad) fail(smsError(bad));
-        else { clearInterval(tick); stopOtp(); }
-      }, function () { go.disabled = false; go.innerHTML = I.check + ' Confirmar'; fail('Sin conexión.'); });
+        fail(smsError(bad) || 'No se pudo confirmar. Intenta otra vez.');
+      }, function () { sending = false; if (!go.isConnected) return; go.disabled = false; go.innerHTML = I.check + ' Confirmar'; fail('Sin conexión.'); });
     }
     $('#cf').addEventListener('submit', function (e) { e.preventDefault(); submit(); });
     input.addEventListener('input', function () { if (digits(input.value).length === 6) submit(); });

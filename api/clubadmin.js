@@ -4,7 +4,9 @@ import { readBody, send, query, authed } from './_lib.js';
 import {
   clubReady, clubEnvReport, getConfig, saveConfig, DEFAULT_CONFIG, checkPin,
   getStaff, saveStaff, hashPin, getDir, readMember, updateMember,
-  removeDirEntry, delKey, listKeys, cleanCode, normPhone, validPhone
+  removeDirEntry, delKey, listKeys, cleanCode, normPhone, validPhone,
+  readAllMembers, duplicateGroups, rebuildIndex, mergeMembers, claimPhone, releasePhone, putDirEntry,
+  cleanWho, validWho, memberView, logEvent, readEvents, pushHistory, mxDay
 } from './_club.js';
 import crypto from 'node:crypto';
 import { walletReport, walletRefresh, originOf } from './_wallet.js';
@@ -52,11 +54,12 @@ export default async function handler(req, res) {
 
   try {
     if (a === 'all') {
-      const [cfg, staff, dir] = await Promise.all([getConfig(), getStaff(), getDir()]);
+      /* los socios se cuentan por sus tarjetas (la fuente de verdad), no por el directorio de búsqueda */
+      const [cfg, staff, keys] = await Promise.all([getConfig(), getStaff(), listKeys('club/c/')]);
       return send(res, 200, {
         ok: true, ready: true, env: clubEnvReport(), config: cfg, sms: { ...smsReport(), ...(await smsStatus()) }, wallet: walletReport(),
         staff: staff.employees.map(e => ({ id: e.id, name: e.name, active: e.active !== false, createdAt: e.createdAt })),
-        members: dir.list.length
+        members: keys.filter(k => /\/[A-Z0-9]{6}\.json$/.test(k.key)).length
       }, NO_STORE);
     }
 
@@ -91,13 +94,18 @@ export default async function handler(req, res) {
 
     /* ── métricas: lee todos los socios (operación ocasional, solo del panel) ── */
     if (a === 'stats') {
-      const keys = await listKeys('club/c/');
-      const codes = keys.map(k => (k.key.split('/').pop() || '').replace(/\.json$/, '')).filter(c => c.length === 6);
-      const members = [];
-      for (let i = 0; i < codes.length; i += 12) {
-        const chunk = await Promise.all(codes.slice(i, i + 12).map(c => readMember(c).catch(() => null)));
-        chunk.forEach(m => { if (m) members.push(m); });
+      const members = await readAllMembers();
+      /* si el directorio de búsqueda no cuadra con las tarjetas, se rehace solo (así la caja encuentra a todos) */
+      const dir = await getDir();
+      let repaired = null;
+      if (dir.list.length !== members.length || members.some(m => !dir.list.find(e => e.c === m.code))) {
+        repaired = await rebuildIndex(members).catch(e => { console.error('club repair', e && e.message); return null; });
+        if (repaired) await logEvent('repair', { who: 'Panel', msg: 'Directorio rehecho: ' + repaired.members + ' tarjetas (antes ' + dir.list.length + ')' });
       }
+      const dups = duplicateGroups(members).map(g => ({
+        phone: g.phone,
+        members: g.members.map(m => ({ code: m.code, name: m.name, pet: m.pet, points: m.points, visits: m.totalStamps || 0, redeemed: m.totalRedeemed || 0, phoneOk: !!m.phoneVerifiedAt, joined: m.createdAt, last: m.lastStampAt }))
+      }));
       const now = Date.now(), day = 864e5;
       const since = d => now - d * day;
       let stamps30 = 0, redeem30 = 0, stampsAll = 0, redeemAll = 0;
@@ -120,8 +128,110 @@ export default async function handler(req, res) {
         new30: members.filter(m => Date.parse(m.createdAt) > since(30)).length,
         active30: members.filter(m => m.lastStampAt && Date.parse(m.lastStampAt) > since(30)).length,
         stamps30, redeem30, stampsAll, redeemAll,
-        risk: risk.slice(0, 40), members: top.slice(0, 400)
+        risk: risk.slice(0, 40), members: top.slice(0, 400), duplicates: dups, repaired
       }, NO_STORE);
+    }
+
+    /* ── historial: qué pasó en el Club, de las tarjetas y de la bitácora ── */
+    if (a === 'history') {
+      const days = num(body.days || q.days, 7, 1, 120);
+      const from = Date.now() - days * 864e5;
+      const [members, events] = await Promise.all([readAllMembers(), readEvents(days)]);
+      const items = [];
+      members.forEach(m => {
+        (m.history || []).forEach(h => {
+          const t = Date.parse(h.t);
+          if (!(t >= from)) return;
+          items.push({ t: h.t, type: h.type, n: h.n || 0, code: m.code, name: m.name || m.pet || '', who: h.who || '', label: h.label || '', pet: !!h.pet, ov: !!h.ov });
+        });
+      });
+      events.forEach(e => { if (Date.parse(e.t) >= from) items.push({ ...e, ev: true }); });
+      items.sort((x, y) => String(y.t).localeCompare(String(x.t)));
+      /* resumen: por día y por empleado */
+      const byDay = {}, byWho = {};
+      let joins = 0, stamps = 0, redeems = 0, adjusts = 0, smsSent = 0, smsBlocked = 0, errors = 0;
+      items.forEach(it => {
+        const dd = mxDay(Date.parse(it.t));
+        const D = byDay[dd] || (byDay[dd] = { day: dd, joins: 0, stamps: 0, redeems: 0 });
+        if (it.type === 'join') { joins++; D.joins++; }
+        else if (it.type === 'stamp') {
+          stamps += it.n; D.stamps += it.n;
+          const W = byWho[it.who || '—'] || (byWho[it.who || '—'] = { who: it.who || '—', stamps: 0, visits: 0, redeems: 0 });
+          W.stamps += it.n; W.visits++;
+        } else if (it.type === 'redeem') {
+          redeems++; D.redeems++;
+          const W = byWho[it.who || '—'] || (byWho[it.who || '—'] = { who: it.who || '—', stamps: 0, visits: 0, redeems: 0 });
+          W.redeems++;
+        } else if (it.type === 'adjust') adjusts++;
+        else if (it.type === 'sms') smsSent++;
+        else if (it.type === 'sms-frenado') smsBlocked++;
+        else if (it.type === 'error') errors++;
+      });
+      return send(res, 200, {
+        ok: true, days,
+        summary: { joins, stamps, redeems, adjusts, smsSent, smsBlocked, errors },
+        byDay: Object.values(byDay).sort((x, y) => y.day.localeCompare(x.day)),
+        byWho: Object.values(byWho).sort((x, y) => y.stamps - x.stamps),
+        items: items.slice(0, 600)
+      }, NO_STORE);
+    }
+
+    /* ── un socio: todo lo que el panel necesita para verlo y cambiarlo ── */
+    if (a === 'member') {
+      const m = await readMember(body.code || q.code);
+      if (!m) return send(res, 404, { ok: false, error: 'no-existe' }, NO_STORE);
+      const cfg = await getConfig();
+      const v = memberView(m, cfg);
+      return send(res, 200, { ok: true, member: { ...v, history: (m.history || []).slice().reverse(), phoneOk: !!m.phoneVerifiedAt, apple: (m.apple || []).length, google: !!m.gw } }, NO_STORE);
+    }
+
+    /* ── corregir los datos de un socio desde el panel ── */
+    if (a === 'edit') {
+      const code = cleanCode(body.code);
+      const cur = await readMember(code);
+      if (!cur) return send(res, 404, { ok: false, error: 'no-existe' }, NO_STORE);
+      const who = cleanWho(body.name, body.pet);
+      if (!validWho(who)) return send(res, 400, { ok: false, error: 'nombre' }, NO_STORE);
+      const phone = normPhone(body.phone);
+      if (phone && !validPhone(phone)) return send(res, 400, { ok: false, error: 'telefono' }, NO_STORE);
+      const newPhone = phone !== normPhone(cur.phone);
+      if (newPhone && phone) {
+        const taken = await claimPhone(phone, code);
+        if (taken) return send(res, 409, { ok: false, error: 'telefono-existe', owner: taken }, NO_STORE);
+      }
+      const changes = [];
+      if (who.name !== (cur.name || '')) changes.push('nombre');
+      if (who.pet !== (cur.pet || '')) changes.push('perrito');
+      if (newPhone) changes.push('celular');
+      const r = await updateMember(code, m => {
+        m.name = who.name; m.pet = who.pet;
+        if (newPhone) { m.phone = phone; delete m.phoneVerifiedAt; }   /* un número puesto a mano no está confirmado */
+        if (changes.length) pushHistory(m, { t: new Date().toISOString(), type: 'note', n: 0, who: 'Panel', label: 'Datos corregidos: ' + changes.join(', ') });
+      });
+      if (!r.member) return send(res, 404, { ok: false, error: 'no-existe' }, NO_STORE);
+      if (newPhone && cur.phone) await releasePhone(cur.phone, code).catch(() => {});
+      await putDirEntry(r.member).catch(() => {});
+      if (changes.length) await logEvent('edit', { who: 'Panel', code, name: r.member.name || r.member.pet, msg: 'Cambió ' + changes.join(', ') });
+      await walletRefresh(r.member, [], originOf(req));
+      return send(res, 200, { ok: true }, NO_STORE);
+    }
+
+    /* ── unir tarjetas duplicadas (mismo celular) en una sola ── */
+    if (a === 'merge') {
+      const keep = cleanCode(body.keep);
+      const others = (Array.isArray(body.codes) ? body.codes : []).map(cleanCode).filter(c => c.length === 6 && c !== keep);
+      if (keep.length !== 6 || !others.length) return send(res, 400, { ok: false, error: 'codigo' }, NO_STORE);
+      const r = await mergeMembers(keep, others, 'Panel');
+      if (!r.member) return send(res, 404, { ok: false, error: 'no-existe' }, NO_STORE);
+      await logEvent('merge', { who: 'Panel', code: keep, name: r.member.name || r.member.pet, msg: 'Se unieron ' + r.merged + ' tarjeta(s) en ' + keep + ': ' + (r.removed || []).join(', ') });
+      return send(res, 200, { ok: true, merged: r.merged, points: r.member.points }, NO_STORE);
+    }
+
+    /* ── rehacer el directorio y el índice de celulares a partir de las tarjetas ── */
+    if (a === 'repair') {
+      const r = await rebuildIndex();
+      await logEvent('repair', { who: 'Panel', msg: 'Directorio rehecho a mano: ' + r.members + ' tarjetas' });
+      return send(res, 200, { ok: true, ...r }, NO_STORE);
     }
 
     /* ── «Enviar SMS de prueba»: confirma que Twilio quedó bien conectado ── */
@@ -137,8 +247,11 @@ export default async function handler(req, res) {
     if (a === 'forget') {
       const code = cleanCode(body.code);
       if (code.length !== 6) return send(res, 400, { ok: false, error: 'codigo' }, NO_STORE);
+      const m = await readMember(code);
       await delKey('club/c/' + code + '.json');
       await removeDirEntry(code);
+      if (m && m.phone) await releasePhone(m.phone, code).catch(() => {});
+      await logEvent('forget', { who: 'Panel', code, name: m ? (m.name || m.pet || '') : '', msg: 'Tarjeta borrada' + (m ? ' (tenía ' + m.points + ' sellos)' : '') });
       return send(res, 200, { ok: true }, NO_STORE);
     }
 
@@ -152,6 +265,7 @@ export default async function handler(req, res) {
         m.history = (m.history || []).concat([{ t: new Date().toISOString(), type: 'adjust', n, who: 'Panel' }]).slice(-400);
       });
       if (!r.member) return send(res, 404, { ok: false, error: 'no-existe' }, NO_STORE);
+      await logEvent('adjust', { who: 'Panel', code: r.member.code, name: r.member.name || r.member.pet, n, msg: (n > 0 ? '+' : '') + n + ' sello(s) a mano' + (body.why ? ': ' + str(body.why, 80) : '') });
       await walletRefresh(r.member, [], originOf(req));
       return send(res, 200, { ok: true, points: r.member.points }, NO_STORE);
     }

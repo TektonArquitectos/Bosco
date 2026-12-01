@@ -5,7 +5,7 @@ import {
   clubReady, getConfig, publicConfig, createMember, readMember, updateMember,
   memberAuth, memberView, cardToken, CARD_TOKEN_MIN, newDeviceSecret,
   readRecoveryToken, putDirEntry, normPhone, cleanWho, validWho, validPhone, phoneOwner,
-  createPair, readPair, dropPair, pairAuth, PAIR_MIN, getJSON, putJSON
+  createPair, readPair, dropPair, pairAuth, PAIR_MIN, getJSON, putJSON, claimPhone, releasePhone, logEvent
 } from './_club.js';
 import crypto from 'node:crypto';
 import { publicKey, cleanSub, sendPush } from './_push.js';
@@ -93,7 +93,14 @@ export default async function handler(req, res) {
         return send(res, 200, r, NO_STORE);
       }
       const ver = phone ? await checkOtp(phone, 'join', body.otp) : false;
-      const { member, secret } = await createMember({ name: who.name, pet: who.pet, phone, verified: ver === true && smsMode !== 'off' });
+      let made;
+      try { made = await createMember({ name: who.name, pet: who.pet, phone, verified: ver === true && smsMode !== 'off' }); }
+      catch (e) {
+        /* otra alta con el mismo celular ganó un instante antes (doble toque): no se crea una segunda tarjeta */
+        if (e && e.code === 'telefono-existe') return send(res, 409, { ok: false, error: 'telefono-existe' }, NO_STORE);
+        throw e;
+      }
+      const { member, secret } = made;
       return send(res, 200, cardPayload(member, cfg, { code: member.code, secret }),
         { ...NO_STORE, 'Set-Cookie': cardCookie(req, member.code, secret) });
     }
@@ -165,6 +172,8 @@ export default async function handler(req, res) {
           const owner = await phoneOwner(phone);
           if (owner && owner !== m.code) return send(res, 409, { ok: false, error: 'telefono-existe' }, NO_STORE);
           await checkOtp(phone, 'phone', body.otp);   /* un celular nuevo también se confirma por SMS */
+          const taken = await claimPhone(phone, m.code);
+          if (taken) return send(res, 409, { ok: false, error: 'telefono-existe' }, NO_STORE);
         }
         const r = await updateMember(m.code, x => {
           if (!memberAuth(x, body.secret)) return 'tarjeta';
@@ -172,7 +181,8 @@ export default async function handler(req, res) {
           if (newPhone && smsMode !== 'off') x.phoneVerifiedAt = new Date().toISOString();
         });
         if (!r.member || r.stop) return send(res, 401, { ok: false, error: 'tarjeta' }, NO_STORE);
-        await putDirEntry(r.member);
+        if (newPhone && m.phone) await releasePhone(m.phone, m.code).catch(() => {});   /* el número viejo queda libre */
+        await putDirEntry(r.member).catch(e => console.error('club dir', e && e.message));
         await walletRefresh(r.member, [], originOf(req));
         return send(res, 200, cardPayload(r.member, cfg), NO_STORE);
       }
@@ -251,6 +261,7 @@ export default async function handler(req, res) {
       return send(res, e.code === 'sms-fallo' ? 502 : 400, { ok: false, error: e.code, wait: e.wait, left: e.left }, NO_STORE);
     }
     console.error('club', a, e && e.message);
+    await logEvent('error', { what: a, msg: String(e && e.message || e).slice(0, 160) });
     return send(res, 500, { ok: false, error: 'servidor' }, NO_STORE);
   }
 }

@@ -136,6 +136,26 @@ export async function putJSON(key, obj, ifMatch) {
   if (ifMatch) opt.ifMatch = ifMatch;
   await put(key, body, opt);
 }
+/* Crea un archivo SOLO si no existe (atómico en Blob y en local). true = lo creó; false = ya existía.
+   Es lo que garantiza «un celular = una tarjeta» aunque lleguen dos altas al mismo tiempo. */
+export async function putNew(key, obj) {
+  if (clubStorage === 'none') throw new Error('club-sin-almacenamiento');
+  const body = JSON.stringify(obj);
+  if (clubStorage === 'local') {
+    fs.mkdirSync(path.dirname(localPath(key)), { recursive: true });
+    try { fs.writeFileSync(localPath(key), body, { flag: 'wx' }); return true; }
+    catch (e) { if (e && e.code === 'EEXIST') return false; throw e; }
+  }
+  const { put } = await blob();
+  try {
+    await put(key, body, { ...creds(), addRandomSuffix: false, allowOverwrite: false, contentType: 'application/json', cacheControlMaxAge: 60, abortSignal: AbortSignal.timeout(20000) });
+    return true;
+  } catch (e) {
+    if (/exist/i.test((e && e.message) || '')) return false;
+    if (await getJSON(key).catch(() => null)) return false;   /* otro error, pero el archivo ya está: alguien lo ganó */
+    throw e;
+  }
+}
 export async function delKey(key) {
   if (clubStorage === 'local') { try { fs.unlinkSync(localPath(key)); } catch { /* ya no estaba */ } return; }
   if (clubStorage === 'none') return;
@@ -144,8 +164,17 @@ export async function delKey(key) {
 }
 export async function listKeys(prefix) {
   if (clubStorage === 'local') {
-    const dir = path.join(LOCAL_DIR, prefix);
-    try { return fs.readdirSync(dir).map(f => ({ key: prefix + f })); } catch { return []; }
+    const out = [];
+    const walk = (rel) => {
+      let names = [];
+      try { names = fs.readdirSync(path.join(LOCAL_DIR, rel)); } catch { return; }
+      names.sort().forEach(f => {
+        const k = rel + f;
+        if (fs.statSync(path.join(LOCAL_DIR, k)).isDirectory()) walk(k + '/'); else out.push({ key: k });
+      });
+    };
+    walk(prefix);
+    return out;
   }
   if (clubStorage === 'none') return [];
   const { list } = await blob();
@@ -158,7 +187,34 @@ export async function listKeys(prefix) {
   } while (cursor && out.length < 5000);
   return out;
 }
-function isConflict(e) { return /precondition|ifmatch|412|conflict/i.test((e && (e.name + ' ' + e.message)) || ''); }
+export function isConflict(e) { return /precondition|ifmatch|412|conflict|etag mismatch/i.test((e && (e.name + ' ' + e.message)) || ''); }
+
+/* ── bitácora del Club: lo que pasó y quién lo hizo ──
+   Cada evento es su propio archivo (club/ev/AAAA-MM-DD/...): nunca chocan dos escrituras y nunca se pierde uno.
+   Los sellos, altas y canjes ya viven en el historial de cada tarjeta; aquí va lo que no tiene tarjeta donde
+   guardarse: cambios del panel, tarjetas borradas o unidas, y fallas al registrarse. */
+export function mxDay(t) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t || Date.now()));
+}
+export async function logEvent(type, data) {
+  try {
+    const now = Date.now();
+    await putJSON('club/ev/' + mxDay(now) + '/' + now + '-' + crypto.randomBytes(3).toString('hex') + '.json', { t: new Date(now).toISOString(), type, ...data });
+  } catch (e) { console.error('club log', type, e && e.message); }
+}
+export async function readEvents(days) {
+  const from = mxDay(Date.now() - (days - 1) * 864e5);
+  const keys = (await listKeys('club/ev/')).filter(k => {
+    const day = (k.key.split('/')[2] || '');
+    return day >= from;
+  }).slice(-600);
+  const out = [];
+  for (let i = 0; i < keys.length; i += 16) {
+    const chunk = await Promise.all(keys.slice(i, i + 16).map(k => getJSON(k.key).catch(() => null)));
+    chunk.forEach(r => { if (r && r.data) out.push(r.data); });
+  }
+  return out;
+}
 
 /* ── configuración ── */
 export const DEFAULT_CONFIG = {
@@ -459,19 +515,62 @@ export function validPhone(p) {
   if (n.startsWith('+1')) return n.length === 12;
   return true;
 }
-/* un celular = una tarjeta: si ya existe, no se crea otra (se perdían los sellos al borrar el navegador) */
+/* ── un celular = una tarjeta ──
+   Antes se revisaba solo en el directorio compartido (dir.json). Si una escritura del directorio fallaba o se
+   perdía, la tarjeta existía pero el directorio no la conocía: el celular «no tenía tarjeta», el cliente se
+   registraba otra vez y quedaban varias tarjetas con el mismo número (con los sellos repartidos).
+   Ahora cada celular tiene su propio archivo (club/phone/<hash>.json → código), creado de forma atómica:
+   aunque lleguen dos altas al mismo tiempo, solo una gana. El directorio queda solo para buscar en caja. */
+const phoneKey = h => 'club/phone/' + h + '.json';
+async function liveOwner(h, n) {
+  const r = await getJSON(phoneKey(h));
+  const code = r && r.data && r.data.code;
+  if (!code) return null;
+  const m = await readMember(code);
+  return m && normPhone(m.phone) === n ? code : null;   /* borrada o cambió de número: el índice ya no vale */
+}
 export async function phoneOwner(phone) {
   const n = normPhone(phone), h = phoneHash(n);
   if (!h) return null;
+  const own = await liveOwner(h, n);
+  if (own) return own;
   /* las tarjetas viejas guardaron el hash de los 10 dígitos de México, sin +52 */
   const legacy = n.startsWith('+52') ? phoneHash(n.slice(3)) : '';
   const dir = await getDir();
   const e = dir.list.find(x => x.h === h || (legacy && x.h === legacy));
-  return e ? e.c : null;
+  if (!e) return null;
+  const m = await readMember(e.c);
+  if (!m || normPhone(m.phone) !== n) return null;
+  await putJSON(phoneKey(h), { code: m.code, at: new Date().toISOString() }).catch(() => {});   /* de paso, al índice */
+  return m.code;
+}
+/* aparta el celular para esta tarjeta. Devuelve null si quedó apartado, o el código de la tarjeta que ya lo tiene */
+export async function claimPhone(phone, code) {
+  const n = normPhone(phone), h = phoneHash(n);
+  if (!h) return null;
+  if (await putNew(phoneKey(h), { code, at: new Date().toISOString() })) return null;
+  const own = await liveOwner(h, n);
+  if (own && own !== code) return own;
+  await putJSON(phoneKey(h), { code, at: new Date().toISOString() });   /* el que estaba ya no vale: se reemplaza */
+  return null;
+}
+export async function setPhoneOwner(phone, code) {
+  const h = phoneHash(normPhone(phone));
+  if (h) await putJSON(phoneKey(h), { code, at: new Date().toISOString() });
+}
+export async function releasePhone(phone, code) {
+  const h = phoneHash(normPhone(phone));
+  if (!h) return;
+  const r = await getJSON(phoneKey(h)).catch(() => null);
+  if (r && r.data && r.data.code === code) await delKey(phoneKey(h));
 }
 export async function createMember({ name, pet, phone, verified }) {
   let code = newCode();
   for (let i = 0; i < 8 && await readMember(code); i++) code = newCode();   /* colisión: vuelve a tirar */
+  if (phone) {
+    const taken = await claimPhone(phone, code);
+    if (taken) throw Object.assign(new Error('telefono-existe'), { code: 'telefono-existe', owner: taken });
+  }
   const secret = randomSecret();
   const cfg = await getConfig();
   const now = new Date().toISOString();
@@ -488,7 +587,8 @@ export async function createMember({ name, pet, phone, verified }) {
     history: [{ t: now, type: 'join', n: welcome }]
   };
   await writeMember(m);
-  await putDirEntry(m);
+  /* el directorio es solo para buscar en caja: si falla, la tarjeta ya quedó y el panel lo repara solo */
+  try { await putDirEntry(m); } catch (e) { console.error('club dir', e && e.message); await logEvent('error', { what: 'directorio', code: m.code, msg: String(e && e.message || e).slice(0, 160) }); }
   return { member: m, secret };
 }
 
@@ -523,6 +623,73 @@ export function pushNotes(m, notes) {
   if (!notes.length) return;
   const t = new Date().toISOString();
   m.notes = (m.notes || []).concat(notes.map(n => ({ t, ...n }))).slice(-20);
+}
+
+/* ── herramientas del panel: leer todo, reparar el índice, unir tarjetas duplicadas ── */
+export async function readAllMembers() {
+  const keys = await listKeys('club/c/');
+  const codes = keys.map(k => (k.key.split('/').pop() || '').replace(/\.json$/, '')).filter(c => c.length === 6);
+  const members = [];
+  for (let i = 0; i < codes.length; i += 12) {
+    const chunk = await Promise.all(codes.slice(i, i + 12).map(c => readMember(c).catch(() => null)));
+    chunk.forEach(m => { if (m) members.push(m); });
+  }
+  return members;
+}
+/* la tarjeta «buena» de un grupo: la que más se ha usado; luego la de celular confirmado; luego la más vieja */
+export function rankMembers(list) {
+  return list.slice().sort((a, b) => (b.totalStamps || 0) - (a.totalStamps || 0) || (b.totalRedeemed || 0) - (a.totalRedeemed || 0)
+    || (b.phoneVerifiedAt ? 1 : 0) - (a.phoneVerifiedAt ? 1 : 0) || String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+export function duplicateGroups(members) {
+  const by = new Map();
+  members.forEach(m => { const p = normPhone(m.phone); if (p) by.set(p, (by.get(p) || []).concat([m])); });
+  return [...by.entries()].filter(([, l]) => l.length > 1).map(([phone, l]) => ({ phone, members: rankMembers(l) }));
+}
+/* rehace el directorio y el índice de celulares a partir de las tarjetas (la fuente de verdad) */
+export async function rebuildIndex(members) {
+  members = members || await readAllMembers();
+  await updateDir(() => members.map(dirEntry));
+  const groups = new Map();
+  members.forEach(m => { const p = normPhone(m.phone); if (p) groups.set(p, (groups.get(p) || []).concat([m])); });
+  for (const [phone, l] of groups) await setPhoneOwner(phone, rankMembers(l)[0].code);
+  return { members: members.length, phones: groups.size, duplicates: [...groups.values()].filter(l => l.length > 1).length };
+}
+/* sellos que una tarjeta juntó de verdad (sin contar el regalo de bienvenida) */
+function earned(m) {
+  const welcome = ((m.history || []).find(h => h.type === 'join') || {}).n || 0;
+  return { points: Math.max(0, (m.points || 0) - welcome), total: Math.max(0, (m.totalStamps || 0) - welcome) };
+}
+/* une varias tarjetas en una: se queda `keep`, recibe los sellos ganados de las otras y las otras se borran */
+export async function mergeMembers(keep, others, who) {
+  const olds = [];
+  for (const c of others) { const m = await readMember(c); if (m && m.code !== keep) olds.push(m); }
+  if (!olds.length) return { member: await readMember(keep), merged: 0 };
+  const now = new Date().toISOString();
+  const r = await updateMember(keep, m => {
+    olds.forEach(o => {
+      const e = earned(o);
+      m.points = (m.points || 0) + e.points;
+      m.totalStamps = (m.totalStamps || 0) + e.total;
+      m.totalRedeemed = (m.totalRedeemed || 0) + (o.totalRedeemed || 0);
+      if (o.lastStampAt && (!m.lastStampAt || o.lastStampAt > m.lastStampAt)) m.lastStampAt = o.lastStampAt;
+      if (!m.phoneVerifiedAt && o.phoneVerifiedAt) m.phoneVerifiedAt = o.phoneVerifiedAt;
+      if (!m.pet && o.pet) m.pet = o.pet;
+      m.bank = (m.bank || []).concat(o.bank || []);
+      m.subs = (m.subs || []).concat(o.subs || []).slice(-5);
+      (o.history || []).filter(h => h.type !== 'join').forEach(h => pushHistory(m, { ...h, from: o.code }));
+      pushHistory(m, { t: now, type: 'merge', n: e.points, who: who || 'Panel', label: 'Se unió la tarjeta ' + o.code });
+    });
+    m.history.sort((a, b) => String(a.t).localeCompare(String(b.t)));
+  });
+  if (!r.member) return { member: null, merged: 0 };
+  for (const o of olds) {
+    await delKey(memberKey(o.code));
+    await removeDirEntry(o.code).catch(() => {});
+  }
+  if (r.member.phone) await setPhoneOwner(r.member.phone, r.member.code);
+  await putDirEntry(r.member).catch(() => {});
+  return { member: r.member, merged: olds.length, removed: olds.map(o => o.code) };
 }
 
 export function pushHistory(m, entry) {

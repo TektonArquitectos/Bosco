@@ -222,7 +222,9 @@
       + '<div class="search" id="search" role="search"><input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Busca latte, matcha, croissant…" aria-label="Buscar en el menú"><span class="count" id="count" aria-live="polite"></span>'
       + '<button class="nav-btn" id="search-close" type="button" aria-label="Cerrar la búsqueda">' + CLOSE_ICO + '</button></div>';
   }
+  /* las tarjetas las dibuja js/cards.js (lo comparte la vista previa del panel); esto queda de respaldo */
   function cardHTML(c, i) {
+    if (W.BoscoCards) return W.BoscoCards.cardHTML(c, i);
     var style = { plum: 'card--plum', wine: 'card--wine', blush: 'card--blush' }[c.style] || '';
     var k = kindOf(c.img, c.imgKind), art;
     if (c.img2) {
