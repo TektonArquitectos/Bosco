@@ -64,10 +64,11 @@ async function update(fn) {
     const doc = fresh(r && r.data, Date.now());
     const out = fn(doc);
     try {
-      await putJSON(KEY, doc, r ? r.etag : undefined);
+      /* el último intento va sin ifMatch: un conteo un poco impreciso es mejor que dejar a todos sin su código */
+      await putJSON(KEY, doc, r && i < 5 ? r.etag : undefined);
       return out;
     } catch (e) {
-      if (!/precondition|ifmatch|412|conflict/i.test((e && (e.name + ' ' + e.message)) || '') || i === 5) throw e;
+      if (!/precondition|ifmatch|412|conflict|etag mismatch/i.test((e && (e.name + ' ' + e.message)) || '') || i === 5) throw e;
       await new Promise(res => setTimeout(res, 50 + Math.random() * 200));
     }
   }

@@ -108,10 +108,13 @@ export async function getJSON(key) {
   }
   const { get } = await blob();
   try {
-    const r = await get(key, { ...creds(), useCache: false, abortSignal: AbortSignal.timeout(10000) });
+    /* Sin compresión: cuando un archivo pasa de ~1 KB el servidor lo manda comprimido y su ETag llega «débil»
+       (W/"…"), que ya no coincide al escribir con ifMatch. Por eso el directorio dejó de actualizarse al llegar
+       a 8 socios (cada alta fallaba al anotarse y el cliente se registraba otra vez). */
+    const r = await get(key, { ...creds(), useCache: false, headers: { 'accept-encoding': 'identity' }, abortSignal: AbortSignal.timeout(10000) });
     if (!r || r.statusCode !== 200 || !r.stream) return null;
     const text = await new Response(r.stream).text();
-    return { data: JSON.parse(text), etag: (r.blob && r.blob.etag) || '' };
+    return { data: JSON.parse(text), etag: String((r.blob && r.blob.etag) || '').replace(/^W\//, '') };
   } catch (e) {
     if (/not ?found|404/i.test(e && e.message || '')) return null;
     throw e;
@@ -372,7 +375,8 @@ export async function updateDir(fn, tries = 6) {
     const next = fn(cur.list.slice());
     if (!next) return;
     try {
-      await putJSON(DIR_KEY, { v: 1, list: next }, cur.etag || undefined);
+      /* último intento sin ifMatch: el directorio se puede rehacer desde las tarjetas, nunca debe frenar un alta */
+      await putJSON(DIR_KEY, { v: 1, list: next }, i === tries - 1 ? undefined : (cur.etag || undefined));
       return;
     } catch (e) {
       if (!isConflict(e) || i === tries - 1) throw e;
@@ -649,7 +653,7 @@ export function duplicateGroups(members) {
 /* rehace el directorio y el índice de celulares a partir de las tarjetas (la fuente de verdad) */
 export async function rebuildIndex(members) {
   members = members || await readAllMembers();
-  await updateDir(() => members.map(dirEntry));
+  await putJSON(DIR_KEY, { v: 1, list: members.map(dirEntry) });   /* se rehace completo desde las tarjetas */
   const groups = new Map();
   members.forEach(m => { const p = normPhone(m.phone); if (p) groups.set(p, (groups.get(p) || []).concat([m])); });
   for (const [phone, l] of groups) await setPhoneOwner(phone, rankMembers(l)[0].code);
