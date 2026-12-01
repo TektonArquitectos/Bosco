@@ -589,6 +589,7 @@
       + '<button class="btn btn--ghost" id="hist" type="button">' + I.clock + ' Mi historial</button>'
       + '<button class="btn btn--ghost" id="edit" type="button">' + I.pen + ' Mis datos</button>'
       + '</nav>'
+      + '<div class="wal" id="wal"></div>'
       + pushBox(m)
       + footer();
 
@@ -597,6 +598,7 @@
     $('#edit').addEventListener('click', showEdit);
     var nb = $('#note-x'); if (nb) nb.addEventListener('click', function () { markSeen(S.me); nb.parentNode.remove(); });
     wirePush();
+    paintWallet();
     wireTop();
     wireFooter();
     dressSeason();
@@ -810,6 +812,30 @@
     if (/Android/i.test(navigator.userAgent)) return w.google ? 'google' : '';
     return '';
   }
+  /* botón visible debajo de la tarjeta (además del envío automático de la primera vez) */
+  function paintWallet() {
+    var el = $('#wal'), kind = walletKind(), m = S.me || {};
+    if (!el) return;
+    var key = kind + ':' + !!(m.inWallet && m.inWallet[kind]);
+    if (el.getAttribute('data-k') === key) return;   /* no repintar en cada consulta */
+    el.setAttribute('data-k', key);
+    if (!kind) { el.innerHTML = ''; return; }
+    var name = kind === 'apple' ? 'Apple Wallet' : 'Google Wallet';
+    var inApp = /Instagram|FBAN|FBAV|TikTok|Line\//i.test(navigator.userAgent);
+    el.innerHTML = '<button class="btn btn--wallet btn--wide" id="wal-b" type="button">' + I.card + ' <span>'
+      + (m.inWallet && m.inWallet[kind] ? 'Volver a agregar a ' : 'Agregar a ') + name + '</span></button>'
+      + (inApp ? '<p class="wal-tip">Si no se abre, abre esta página en ' + (kind === 'apple' ? 'Safari' : 'Chrome') + '.</p>' : '');
+    $('#wal-b', el).addEventListener('click', function () {
+      var b = this; b.disabled = true;
+      /* pide un enlace nuevo (duran 30 minutos) y abre la hoja «Agregar» del sistema */
+      var go = function () {
+        b.disabled = false;
+        var w = S.wallet, url = w && (kind === 'apple' ? w.apple : w.google);
+        if (url) location.href = url; else toast('La cartera no está disponible en este momento.', 'bad');
+      };
+      Promise.resolve(load(true)).then(go, go);
+    });
+  }
   function autoWallet() {
     var kind = walletKind(), m = S.me;
     if (!kind || !m || S.walletAsked) return;
@@ -949,6 +975,7 @@
       S.token = r.json.token;
       S.wallet = r.json.wallet || null;
       S.tokenAt = Date.now();
+      paintWallet();   /* el botón aparece aunque la tarjeta no cambie */
       var gained = before !== null && m.points > before;
       var wonNow = before !== null && (m.totalRedeemed || 0) > prevRedeemed;
       var changed = !S.me || JSON.stringify([S.me.name, S.me.pet, S.me.points, S.me.goal, S.me.push, (S.me.notes || [])[0]]) !== JSON.stringify([m.name, m.pet, m.points, m.goal, m.push, (m.notes || [])[0]]);

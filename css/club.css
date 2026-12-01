@@ -217,6 +217,10 @@ html.locked,html.locked body{overflow:hidden}
 .btn--fill{background:var(--ink);color:var(--paper)}
 .btn--wine{background:var(--wine);border-color:var(--wine);color:var(--on-dark)}
 .btn--wide{grid-column:1/-1}
+.wal{position:relative;z-index:3;display:grid;margin-top:9px}
+.wal:empty{display:none}
+.btn--wallet{background:#000;border-color:#000;color:#fff;width:100%}
+.wal-tip{margin:6px 0 0;text-align:center;font-size:12px;color:var(--ink-soft,inherit)}
 .btn--ghost{border-color:var(--ink-hair);background:none;min-height:42px;font-size:13px;font-weight:500}
 .btn svg{width:17px;height:17px;flex:none}
 
