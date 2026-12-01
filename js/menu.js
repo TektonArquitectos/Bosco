@@ -44,6 +44,56 @@
     var k = kindOf(src, kind);
     return img(src, k === 'cut' ? w : 0, h, (cls || '') + (k === 'cut' ? ' cut' : ' photo'), style, attrs, alt);
   }
+  /* ── color de fondo por apartado: la letra se acomoda sola (clara sobre oscuro, oscura sobre claro) ── */
+  function hexRGB(h) { var m = /^#([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function lum(c) { var l = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; }
+  function paint(o) {
+    var c = hexRGB(o && o.bg);
+    if (!c) return { cls: '', style: '' };
+    var L = lum(c), fg;
+    if (o.fg === 'light') fg = [246, 243, 236];
+    else if (o.fg === 'dark') fg = [45, 3, 3];
+    else fg = L < 0.19 ? [246, 243, 236] : (L > 0.6 ? [141, 76, 18] : [45, 3, 3]);
+    var rgb = fg.join(','), solid = 'rgb(' + rgb + ')';
+    return { cls: ' has-bg', style: 'background:' + o.bg + ';color:' + solid + ';--ink:' + solid + ';--ink-soft:rgba(' + rgb + ',.74);--ink-hair:rgba(' + rgb + ',.3);--on-dark:' + solid + ';--on-dark-soft:rgba(' + rgb + ',.8);--note-bg:' + o.bg };
+  }
+  function paintAttr(p) { return p.style ? ' style="' + p.style + '"' : ''; }
+
+  /* ── imágenes sueltas dentro de una sección (se acomodan desde el panel, como en Canva) ──
+     «Con espacio» (flow): ocupan su lugar entre los productos y empujan lo de abajo.
+     «Libre» (free): flotan encima o debajo del texto sin mover nada del menú. */
+  function nv(v, dflt) { v = Number(v); return isFinite(v) ? v : dflt; }
+  function picHTML(cat, p) {
+    var k = kindOf(p.src, p.kind), free = p.mode === 'free', op = nv(p.op, 1);
+    var st = (free ? 'left:' + nv(p.x, 50) + '%;top:' + nv(p.y, 40) + 'px;' : 'margin-left:' + nv(p.x, 20) + '%;')
+      + 'width:' + nv(p.w, free ? 40 : 60) + '%;--pr:' + nv(p.rot, 0) + 'deg' + (op < 1 ? ';opacity:' + op : '');
+    return '<div class="pic pic--' + (free ? 'free' : 'flow') + ' pic--' + (p.layer === 'back' ? 'back' : 'front') + '" data-pic="' + esc(cat.id) + ':' + esc(p.id) + '" data-edit="pic:' + esc(cat.id) + ':' + esc(p.id) + '" style="' + st + '">'
+      + img(p.src, 0, 0, 'pic-img ' + (k === 'cut' ? 'cut' : 'photo') + (p.float ? ' fl' : ''), p.float ? '--fd:6.5s;--rw:1.6deg' : '', ' loading="lazy" draggable="false"') + '</div>';
+  }
+  function picLayout(cat, items) {
+    var pics = (cat.pics || []).filter(function (p) { return p && p.src; });
+    var ids = items.map(function (it) { return it.id; }), all = (cat.items || []).map(function (it) { return it.id; }), place = {}, free = '';
+    pics.forEach(function (p) {
+      if (p.mode === 'free') { free += picHTML(cat, p); return; }
+      var a = p.after || '';
+      if (a !== '' && a !== '@end' && ids.indexOf(a) < 0) {
+        /* va después de un producto oculto o borrado: se queda tras el visible anterior */
+        var k = all.indexOf(a), to = '@end';
+        if (k > -1) { to = ''; for (var j = k - 1; j >= 0; j--) if (ids.indexOf(all[j]) > -1) { to = all[j]; break; } }
+        a = to;
+      }
+      (place[a] = place[a] || []).push(p);
+    });
+    return {
+      any: pics.length > 0, free: free,
+      at: function (a, tag) {
+        return (place[a] || []).map(function (p) {
+          tag = tag || 'li';
+          return '<' + tag + ' class="pic-row pic-row--' + (p.layer === 'back' ? 'back' : 'front') + '" aria-hidden="true" style="padding:' + nv(p.gap, 12) + 'px 0">' + picHTML(cat, p) + '</' + tag + '>';
+        }).join('');
+      }
+    };
+  }
   var HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.6 2 12 2 8.2 2 5.3 4.2 3.2 7 3.2c1.9 0 3.7 1 5 2.9 1.3-1.9 3.1-2.9 5-2.9 2.8 0 5 2.1 5 5C22 12 19 15.6 12 21z"/></svg>';
   var SEARCH_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.6 15.6 20.5 20.5"/></svg>';
   var CLOSE_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
@@ -254,7 +304,8 @@
     var f = doc.featured;
     if (!f || !f.show || !f.cards || !f.cards.length) return '';
     var dots = f.cards.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('');
-    return '<section class="cons lv-on" id="consentidos" aria-labelledby="cons-h">'
+    var pt = paint(f);
+    return '<section class="cons lv-on' + pt.cls + '" id="consentidos" aria-labelledby="cons-h"' + paintAttr(pt) + '>'
       + '<div class="cons-h" data-edit="sec:featured"><h2 id="cons-h">' + esc(f.title || 'Los consentidos') + '</h2>' + img('art/dog-up.svg', 291, 689, 'cons-pup fl', '--fd:5s;--rw:3deg') + '</div>'
       + '<div class="cons-track" tabindex="0" role="group" aria-label="Los consentidos, desliza para ver más">' + f.cards.map(cardHTML).join('') + '</div>'
       + '<div class="cons-dots" aria-hidden="true">' + dots + '</div></section>';
@@ -263,12 +314,13 @@
     var phrases = (extra || []).concat(doc.ribbon || []);
     if (!phrases.length) return '';
     var half = phrases.map(function (t) { return '<span>' + esc(t) + ' ♥&#xFE0E;</span>'; }).join('');
-    return '<div class="ribbon-wrap lv-on" aria-hidden="true"><div class="ribbon"><div class="ribbon-t">' + half + half + '</div></div></div>';
+    return '<div class="ribbon-wrap lv-on" aria-hidden="true"><div class="ribbon"' + paintAttr(paint(doc.ribbonStyle)) + '><div class="ribbon-t">' + half + half + '</div></div></div>';
   }
   function seasonNoteHTML(doc) {
     var s = doc.seasonNote;
     if (!s || !s.show || !String(s.text || '').trim()) return '';
-    return '<aside class="season rv-on lv-on" aria-label="Bebidas de temporada" data-edit="sec:seasonNote"><p class="season-t rv-up">' + esc(s.text) + '</p>'
+    var pt = paint(s);
+    return '<aside class="season rv-on lv-on' + pt.cls + '" aria-label="Bebidas de temporada" data-edit="sec:seasonNote"' + paintAttr(pt) + '><p class="season-t rv-up">' + esc(s.text) + '</p>'
       + '<span class="season-dogw rv-pop">' + img('art/icon-dogcup.svg', 213, 244, 'season-dog fl', '--fd:6.4s;--rw:2.6deg', ' loading="lazy"') + '</span></aside>';
   }
   function itemHTML(cat, it, i, two) {
@@ -294,7 +346,8 @@
     var two = sizes.length === 2;
     var kw = ' data-kw="' + esc(cat.kw || '') + '"';
     if (cat.art && cat.art.preset === 'galletas' && !cat.art.img) return cookieHTML(doc, cat, items);
-    var rows = items.map(function (it, i) { return itemHTML(cat, it, i, two); }).join('');
+    var pl = picLayout(cat, items), pt = paint(cat);
+    var rows = pl.at('') + items.map(function (it, i) { return itemHTML(cat, it, i, two) + pl.at(it.id); }).join('');
     var cols = sizes.length ? '<div class="cat-cols" aria-hidden="true">' + sizes.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>' : '';
     var extra = '';
     if (cat.extra && String(cat.extra.n || '').trim()) {
@@ -303,20 +356,22 @@
     var art = catArt(cat);
     var after = '';
     if (doc.vitrina && doc.vitrina.show && (doc.vitrina.after || 'panaderia') === cat.id) after = vitrinaHTML(doc);
-    return '<section class="cat rv-on lv-on" id="cat-' + esc(cat.id) + '" data-name="' + esc(cat.name) + '"' + kw + ' aria-labelledby="h-' + esc(cat.id) + '">'
+    return '<section class="cat rv-on lv-on' + pt.cls + (pl.any ? ' has-pics' : '') + '" id="cat-' + esc(cat.id) + '" data-name="' + esc(cat.name) + '"' + kw + ' aria-labelledby="h-' + esc(cat.id) + '"' + paintAttr(pt) + '>'
       + '<div class="cat-stage" style="--sh:' + art.sh + 'px" data-edit="cat:' + esc(cat.id) + '"><h2 id="h-' + esc(cat.id) + '">' + esc(cat.name) + '</h2><div class="cat-art ' + art.cls + '" aria-hidden="true">' + art.html + '</div></div>'
-      + cols + '<ul class="items' + (two ? ' items--2' : '') + '">' + rows + '</ul>' + extra + after + '</section>';
+      + cols + '<ul class="items' + (two ? ' items--2' : '') + '">' + rows + '</ul>' + extra + pl.at('@end', 'div') + after + pl.free + '</section>';
   }
   function cookieHTML(doc, cat, items) {
-    var rows = items.map(function (it, i) {
+    var pl = picLayout(cat, items), pt = paint(cat);
+    var rows = pl.at('') + items.map(function (it, i) {
       var one = items.length === 1 && !it.img;
       var li = itemHTML(cat, it, i, false);
-      return one ? li.replace('<span class="it-n">', '<span class="it-n vh">') : li;
+      return (one ? li.replace('<span class="it-n">', '<span class="it-n vh">') : li) + pl.at(it.id);
     }).join('');
+    /* en las galletas el color va en el recuadro, que es lo que se ve como «sección» */
     return '<section class="cat rv-on lv-on" id="cat-' + esc(cat.id) + '" data-name="' + esc(cat.name) + '" data-kw="' + esc(cat.kw || '') + '" aria-labelledby="h-' + esc(cat.id) + '">'
-      + '<div class="cookie" data-edit="cat:' + esc(cat.id) + '"><div class="cookie-hang loop">' + img('img/totes.webp', 977, 1000, '', '', ' loading="lazy"', 'Dos mini bolsas de tela de Bosco, una con una galleta dentro') + '</div>'
-      + '<h2 id="h-' + esc(cat.id) + '">' + esc(cat.name) + '</h2><ul class="items">' + rows + '</ul>'
-      + '<p class="cookie-q">Something sweet for someone sweet.</p></div></section>';
+      + '<div class="cookie' + pt.cls + (pl.any ? ' has-pics' : '') + '" data-edit="cat:' + esc(cat.id) + '"' + paintAttr(pt) + '><div class="cookie-hang loop">' + img('img/totes.webp', 977, 1000, '', '', ' loading="lazy"', 'Dos mini bolsas de tela de Bosco, una con una galleta dentro') + '</div>'
+      + '<h2 id="h-' + esc(cat.id) + '">' + esc(cat.name) + '</h2><ul class="items">' + rows + '</ul>' + pl.at('@end', 'div')
+      + '<p class="cookie-q">Something sweet for someone sweet.</p>' + pl.free + '</div></section>';
   }
   function vitrinaHTML(doc) {
     return '<figure class="vitrina rv-up"><div class="vitrina-f"><video muted loop playsinline preload="metadata" poster="img/vitrina.webp" aria-label="La vitrina de pan de Bosco, con el perrito de la marca paseando entre los croissants"><source src="img/vitrina.mp4" type="video/mp4"><source src="img/vitrina.webm" type="video/webm"></video>'
@@ -327,7 +382,8 @@
     var p = doc.perso;
     if (!p || !p.show) return '';
     var big = esc(p.price || '+$20');
-    return '<section class="perso rv-on lv-on" id="personaliza" aria-labelledby="perso-h" data-edit="sec:perso">'
+    var pt = paint(p);
+    return '<section class="perso rv-on lv-on' + pt.cls + '" id="personaliza" aria-labelledby="perso-h" data-edit="sec:perso"' + paintAttr(pt) + '>'
       + '<h2 id="perso-h" class="rv-up">' + esc(p.title || 'Personaliza tu bebida') + '</h2>'
       + '<p class="perso-lead rv-up" style="--rd:.08s">' + esc(p.lead) + '</p>'
       + '<div class="perso-stage" aria-hidden="true">'
@@ -342,7 +398,8 @@
   function petHTML(doc) {
     var p = doc.pet;
     if (!p || !p.show) return '';
-    return '<section class="petb rv-on lv-on" aria-labelledby="pet-h" data-edit="sec:pet"><h2 id="pet-h" class="rv-up">' + esc(p.title || 'Pet friendly') + '</h2>'
+    var pt = paint(p);
+    return '<section class="petb rv-on lv-on' + pt.cls + '" aria-labelledby="pet-h" data-edit="sec:pet"' + paintAttr(pt) + '><h2 id="pet-h" class="rv-up">' + esc(p.title || 'Pet friendly') + '</h2>'
       + '<p class="rv-up" style="--rd:.08s">' + esc(p.text || '') + '</p><div class="paws" aria-hidden="true">' + paws + '</div>'
       + '<span class="petb-dogw rv-up' + (kindOf(p.img || 'img/dog.webp', p.imgKind) === 'photo' ? ' is-photo' : '') + '" style="--rd:.12s">' + slot(p.img || 'img/dog.webp', p.imgKind, 750, 1100, 'petb-dog', '', ' loading="lazy"', 'Golden retriever sonriendo').replace(' cut"', '"').replace(' photo"', '"') + '</span></section>';
   }
@@ -352,7 +409,8 @@
     var rows = hours ? hoursRows(hours).map(function (r) { return '<div data-day="' + r.days.join(',') + '"><dt>' + esc(r.label) + '</dt><dd>' + esc(r.value) + '</dd></div>'; }).join('') : '';
     var ig = String(b.instagram || '').replace(/^@/, '').trim();
     var maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.mapsQuery || b.address || 'Bosco Coffee House');
-    return '<section class="visit rv-on lv-on" id="visitanos" aria-labelledby="visit-h" data-edit="sec:visit"><h2 id="visit-h" class="rv-up">' + esc(v.title || 'Visítanos') + '</h2>'
+    var pt = paint(v);
+    return '<section class="visit rv-on lv-on' + pt.cls + '" id="visitanos" aria-labelledby="visit-h" data-edit="sec:visit"' + paintAttr(pt) + '><h2 id="visit-h" class="rv-up">' + esc(v.title || 'Visítanos') + '</h2>'
       + img('art/open-sign.svg', 224, 276, 'open-sign', '', ' id="open-sign" hidden')
       + (gal ? '<div class="gallery rv-up" style="--rd:.08s" tabindex="0" role="group" aria-label="Fotos del café, desliza para ver más">' + gal + '</div>' : '')
       + '<div class="info"><div class="rv-up" style="--rd:.1s"><h3>Dónde</h3><p class="addr" id="addr">' + esc(b.address) + '</p>'
@@ -448,6 +506,7 @@
     mount(doc);
     if (W.BoscoSeasons) W.BoscoSeasons.apply(doc.season || 'normal', { menu: menu, doc: doc, reduce: reduce });
     if (opts.preview) { menu.classList.add('no-entrance'); var b = $('.brand', menu); if (b) b.classList.add('drawn'); }
+    if (PREVIEW) picApply();
   }
 
   function mount(doc) {
@@ -796,11 +855,21 @@
     d.body.appendChild(badge);
     on2(W, 'message', function (e) {
       var m = e.data;
-      if (!m || m.type !== 'bosco:data' || !m.data) return;
+      if (!m || typeof m !== 'object') return;
+      if (m.type === 'bosco:pic') { picSel = m.key ? { key: String(m.key), scroll: true } : null; picApply(); return; }
+      if (m.type !== 'bosco:data' || !m.data) return;
       render(m.data, { preview: true, keepScroll: true });
     });
+    on2(W, 'resize', function () { syncPic(); });
     on2(menu, 'click', function (e) {
       if (!IN_FRAME) return;
+      if (picSel) {
+        /* editando imágenes: un toque en otra imagen la elige; lo demás no hace nada */
+        e.preventDefault();
+        var pk = e.target.closest ? e.target.closest('[data-pic]') : null;
+        if (pk && pk.getAttribute('data-pic') !== picSel.key) W.parent.postMessage({ type: 'bosco:picpick', key: pk.getAttribute('data-pic') }, '*');
+        return;
+      }
       var t = e.target.closest ? e.target.closest('[data-edit]') : null;
       if (!t || e.target.closest('a,button,input')) return;
       e.preventDefault();
@@ -817,6 +886,135 @@
     }
   }
   function on2(el, ev, fn) { el.addEventListener(ev, fn); }
+
+  /* ───────────────────────── mover imágenes en la vista previa (como en Canva) ─────────────────────────
+     El panel elige una imagen (bosco:pic). Encima de ella va un marco con bolitas: arrastrar el marco la mueve,
+     las esquinas la agrandan o achican, la bolita de arriba la gira. Al soltar se le avisa al panel
+     (bosco:picset) y el panel guarda el cambio y vuelve a dibujar el menú. El marco siempre queda arriba,
+     así se puede agarrar aunque la imagen esté detrás del texto. */
+  var picSel = null, picBox = null, picLine = null, picDrag = null;
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function picEl() { if (!picSel) return null; try { return menu.querySelector('[data-pic="' + picSel.key.replace(/["\\]/g, '') + '"]'); } catch (e) { return null; } }
+  function rotOf(el) { return parseFloat(el.style.getPropertyValue('--pr')) || 0; }
+  function syncPic() {
+    if (!picBox) return;
+    var el = picEl();
+    if (!el) { picBox.hidden = true; return; }
+    var r = el.getBoundingClientRect(), m = menu.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    var cx = r.left + r.width / 2 - m.left, cy = r.top + r.height / 2 - m.top;
+    picBox.hidden = false;
+    picBox.style.cssText = 'left:' + (cx - w / 2).toFixed(1) + 'px;top:' + (cy - h / 2).toFixed(1) + 'px;width:' + w + 'px;height:' + h + 'px;transform:rotate(' + rotOf(el) + 'deg)';
+  }
+  function picApply() {
+    root.classList.toggle('pic-editing', !!picSel);
+    if (!picSel) { if (picBox) picBox.hidden = true; return; }
+    if (!picBox) buildPicBox();
+    var el = picEl();
+    if (!el) { picBox.hidden = true; return; }
+    if (picSel.scroll) { picSel.scroll = false; try { el.scrollIntoView({ block: 'center' }); } catch (e) { el.scrollIntoView(); } }
+    syncPic();
+    var im = $('img', el);
+    if (im && !im.complete) im.addEventListener('load', syncPic);
+  }
+  /* los lugares entre productos donde puede caer una imagen «con espacio» */
+  function picSlots(el) {
+    var sec = el.closest('.cookie') || el.closest('.cat'), list = [];
+    if (!sec) return list;
+    var its = $$('.items > .it', sec).filter(function (x) { return !x.hidden; });
+    if (its.length) list.push({ a: '', y: its[0].getBoundingClientRect().top });
+    its.forEach(function (x) { list.push({ a: String(x.getAttribute('data-edit') || '').split(':')[2] || '', y: x.getBoundingClientRect().bottom }); });
+    list.push({ a: '@end', y: sec.getBoundingClientRect().bottom - 14 });
+    return list;
+  }
+  function showSlot(g, y) {
+    if (Math.abs(y - g.y0) < 14) { g.slot = undefined; picLine.hidden = true; return; }
+    var best = null;
+    g.slots.forEach(function (s) { if (!best || Math.abs(s.y - y) < Math.abs(best.y - y)) best = s; });
+    if (!best) return;
+    g.slot = best.a;
+    var sr = g.sec.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    picLine.hidden = false;
+    picLine.style.cssText = 'left:' + (sr.left - m.left + 14) + 'px;width:' + (sr.width - 28) + 'px;top:' + (best.y - m.top) + 'px';
+  }
+  function buildPicBox() {
+    picBox = d.createElement('div');
+    picBox.className = 'pic-box';
+    picBox.hidden = true;
+    picBox.innerHTML = '<i class="pic-h pic-h--rot" data-h="rot" title="Girar"></i><i class="pic-h pic-h--nw" data-h="size"></i><i class="pic-h pic-h--ne" data-h="size"></i><i class="pic-h pic-h--sw" data-h="size"></i><i class="pic-h pic-h--se" data-h="size"></i>';
+    picLine = d.createElement('div');
+    picLine.className = 'pic-line';
+    picLine.hidden = true;
+    picLine.innerHTML = '<span>Soltar aquí</span>';
+    menu.appendChild(picBox);
+    menu.appendChild(picLine);
+    picBox.addEventListener('pointerdown', function (e) {
+      var el = picEl();
+      if (!el) return;
+      e.preventDefault();
+      var free = el.classList.contains('pic--free'), sec = el.closest('.cookie.has-pics') || el.closest('.cat');
+      var r = el.getBoundingClientRect();
+      var g = picDrag = {
+        h: e.target.getAttribute('data-h') || 'move', el: el, sec: sec, free: free, x0: e.clientX, y0: e.clientY,
+        cx: r.left + r.width / 2, cy: r.top + r.height / 2, rot: rotOf(el), hpx: el.offsetHeight,
+        left: parseFloat(el.style.left) || 0, top: parseFloat(el.style.top) || 0, ml: parseFloat(el.style.marginLeft) || 0, w: parseFloat(el.style.width) || 40,
+        basis: Math.max(1, free ? sec.clientWidth : el.parentNode.clientWidth), moved: false, patch: {}
+      };
+      g.d0 = Math.max(12, Math.sqrt(Math.pow(e.clientX - g.cx, 2) + Math.pow(e.clientY - g.cy, 2)));
+      if (!free && g.h === 'move') g.slots = picSlots(el);
+      picBox.classList.add('grab');
+      try { picBox.setPointerCapture(e.pointerId); } catch (x) { /* viejo */ }
+    });
+    picBox.addEventListener('pointermove', function (e) {
+      var g = picDrag;
+      if (!g) return;
+      var dx = e.clientX - g.x0, dy = e.clientY - g.y0, el = g.el;
+      if (Math.abs(dx) + Math.abs(dy) > 2) g.moved = true;
+      if (g.h === 'move') {
+        if (g.free) {
+          g.patch.x = r1(g.left + dx / g.basis * 100); g.patch.y = Math.round(g.top + dy);
+          el.style.left = g.patch.x + '%'; el.style.top = g.patch.y + 'px';
+        } else {
+          g.patch.x = r1(g.ml + dx / g.basis * 100);
+          el.style.marginLeft = g.patch.x + '%';
+          el.style.setProperty('--pdy', dy + 'px');
+          showSlot(g, e.clientY);
+        }
+      } else if (g.h === 'size') {
+        var dist = Math.sqrt(Math.pow(e.clientX - g.cx, 2) + Math.pow(e.clientY - g.cy, 2));
+        var nw = clampN(r1(g.w * dist / g.d0), 5, 150), k = nw / g.w;
+        g.patch.w = nw; el.style.width = nw + '%';
+        /* crece desde su centro, como en Canva */
+        if (g.free) {
+          g.patch.x = r1(g.left + (g.w - nw) / 2); g.patch.y = Math.round(g.top - (g.hpx * k - g.hpx) / 2);
+          el.style.left = g.patch.x + '%'; el.style.top = g.patch.y + 'px';
+        } else { g.patch.x = r1(g.ml + (g.w - nw) / 2); el.style.marginLeft = g.patch.x + '%'; }
+      } else if (g.h === 'rot') {
+        var a = Math.atan2(e.clientY - g.cy, e.clientX - g.cx) * 180 / Math.PI + 90;
+        if (a > 180) a -= 360;
+        [0, 90, -90, 180, -180, 45, -45].forEach(function (s) { if (Math.abs(a - s) < 4) a = s; });   /* se «pega» a los ángulos rectos */
+        if (a === -180) a = 180;
+        g.patch.rot = Math.round(a);
+        el.style.setProperty('--pr', g.patch.rot + 'deg');
+      }
+      syncPic();
+    });
+    var end = function (e) {
+      var g = picDrag;
+      if (!g) return;
+      picDrag = null;
+      picBox.classList.remove('grab');
+      picLine.hidden = true;
+      if (!g.free && g.h === 'move') {
+        g.el.style.removeProperty('--pdy');
+        if (g.slot !== undefined && e && Math.abs(e.clientY - g.y0) >= 14) g.patch.after = g.slot;
+      }
+      syncPic();
+      if (g.moved && Object.keys(g.patch).length) W.parent.postMessage({ type: 'bosco:picset', key: picSel.key, patch: g.patch }, '*');
+    };
+    picBox.addEventListener('pointerup', end);
+    picBox.addEventListener('pointercancel', end);
+  }
 
   /* ───────────────────────── the way in for the owner: type "admin" on a keyboard ───────────────────────── */
   if (!PREVIEW) {

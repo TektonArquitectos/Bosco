@@ -332,7 +332,7 @@ a{-webkit-tap-highlight-color:transparent}
 .cookie-q{margin-top:8px;font-size:12.5px;font-style:italic}
 
 /* ───────── personaliza (signature band) ───────── */
-.perso{position:relative;margin-top:40px;padding:46px var(--gut) 38px;background:var(--plum);color:var(--on-dark);overflow:hidden;scroll-margin-top:calc(var(--nav-h) + var(--safe-t))}
+.perso{position:relative;margin-top:40px;padding:46px var(--gut) 38px;background:var(--wine);color:var(--on-dark);overflow:hidden;scroll-margin-top:calc(var(--nav-h) + var(--safe-t))}
 .perso h2{font:700 clamp(50px,15.5vw,66px)/.86 var(--f-display);text-transform:uppercase;letter-spacing:.01em;max-width:70%}
 .perso-lead{margin-top:14px;max-width:30ch;font-size:15px;line-height:1.45}
 .perso-stage{position:relative;height:286px;margin-top:6px}
@@ -402,6 +402,39 @@ a{-webkit-tap-highlight-color:transparent}
 .foot small{display:block;margin:10px var(--gut) 0;font-size:12px;line-height:1.5}
 .foot-art{margin:18px 0 -1px}
 .foot-art img{width:100%}
+
+/* ───────── color de fondo elegido en el panel (la letra la pone menu.js) ───────── */
+.cat.has-bg{padding-bottom:26px}
+.cons.has-bg{padding-bottom:22px}
+.visit.has-bg{padding-bottom:30px}
+
+/* ───────── imágenes sueltas en una sección ───────── */
+.pic{position:relative;pointer-events:none;transform:translate3d(0,var(--pdy,0px),0) rotate(var(--pr,0deg));transform-origin:50% 50%}
+.pic--free{position:absolute;z-index:3}
+.pic--free.pic--back{z-index:0}
+.pic-img{width:100%;-webkit-user-drag:none;user-select:none}
+.pic-img.photo{border-radius:18px;box-shadow:0 12px 24px var(--shadow)}
+.pic-row{position:relative;z-index:3;list-style:none}
+.pic-row--back{z-index:0}
+.has-pics>.cat-stage{z-index:2}
+.has-pics>.cat-cols,.has-pics>.items,.has-pics>.extra,.has-pics>.vitrina,.has-pics>h2,.has-pics>.cookie-q{position:relative;z-index:1}
+.has-pics .items>.it{position:relative;z-index:1}
+.is-search .pic,.is-search .pic-row{display:none}
+/* en la vista previa del panel: tocar una imagen la abre para editarla */
+.pv .pic{pointer-events:auto;cursor:pointer}
+.pic-box{position:absolute;z-index:60;border:1.5px dashed #7A2630;outline:1px solid rgba(255,255,255,.75);cursor:move;touch-action:none;transform-origin:50% 50%}
+.pic-box.grab{cursor:grabbing}
+.pic-h{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:2.5px solid #7A2630;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);touch-action:none}
+.pic-h--nw{left:0;top:0;cursor:nwse-resize}
+.pic-h--ne{left:100%;top:0;cursor:nesw-resize}
+.pic-h--sw{left:0;top:100%;cursor:nesw-resize}
+.pic-h--se{left:100%;top:100%;cursor:nwse-resize}
+.pic-h--rot{left:50%;top:-34px;background:#7A2630;cursor:grab}
+.pic-h--rot::after{content:"";position:absolute;left:50%;top:18px;width:2px;height:14px;margin-left:-1px;background:#7A2630}
+.pic-line{position:absolute;z-index:59;height:4px;margin-top:-2px;border-radius:2px;background:#7A2630;box-shadow:0 0 0 4px rgba(122,38,48,.18);pointer-events:none}
+.pic-line span{position:absolute;right:0;top:-24px;padding:2px 8px;border-radius:8px;background:#7A2630;color:#fff;font:600 11px/1.4 var(--f-body)}
+.pic-editing .pv-badge{display:none}
+html.pv,.pv body{overflow-x:clip}
 
 /* ───────── product lightbox ───────── */
 .lb{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;padding:0;background:rgba(45,3,3,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s .25s}

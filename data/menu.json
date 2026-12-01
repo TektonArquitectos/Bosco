@@ -132,7 +132,8 @@
   "cup": "img/cup-perso.webp",
   "price": "+$20",
   "note": "Costo extra +$20, en productos seleccionados.",
-  "note2": "Pregunta en barra cómo enviar tu imagen."
+  "note2": "Pregunta en barra cómo enviar tu imagen.",
+  "bg": "#7a2630"
  },
  "vitrina": {
   "show": true,

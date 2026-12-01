@@ -53,6 +53,12 @@ En Vercel: **Settings → Domains** → agrega `menu.boscocoffee.mx` (o el que t
 - **Los consentidos, Portada, Personaliza tu bebida, Pet friendly, Visítanos y horario, Cinta de frases:** cada sección tiene sus textos e imágenes.
 - **Vista previa:** a la derecha (en celular, con el botón *Vista previa*) ves el menú exactamente como lo verán los clientes mientras editas. Toca un producto o una sección en la vista previa para ir directo a editarla.
 - **Publicar:** hasta que no presiones *Publicar*, nadie ve los cambios. El borrador se guarda en tu navegador, así que puedes cerrar y seguir después. *Deshacer* y *Descartar cambios* están arriba.
+- **Color de fondo por sección:** cada categoría, Los consentidos, el aviso de temporada, Personaliza tu bebida, Pet friendly, Visítanos y la cinta tienen *Color de fondo*: colores de la marca, *Otro* para cualquier color y *Como siempre* para regresar al original. La letra se pone clara u oscura sola para que se lea (o la fijas con *Letra: Clara / Oscura*). Personaliza tu bebida ahora es vino rojizo por defecto.
+- **Imágenes dentro de una sección (tipo Canva):** en una categoría, *Imágenes dentro de la sección → Agregar imagen* (o en el menú ⋯ de un producto, *Poner una imagen debajo*). Se abre una ventana con el menú real: arrastra la imagen para moverla, las bolitas de las esquinas cambian el tamaño y la de arriba la gira. Al lado eliges:
+  - *Con espacio*: abre un hueco entre los productos y empuja lo de abajo (con *Espacio arriba y abajo*); arrástrala arriba o abajo para cambiarla de lugar.
+  - *Libre*: queda donde la sueltes sin mover nada del menú.
+  - *Atrás del texto* o *Enfrente del texto*, *Qué tan visible*, *Giro*, *Que flote*, *Duplicar* y *Eliminar*.
+  En la vista previa también puedes tocar una imagen para abrirla. Hasta 12 por categoría; en el menú de los clientes las imágenes no estorban al tocar los productos y se ocultan al buscar.
 - **Imágenes:** JPG, PNG o WebP; se reducen solas. Una imagen **PNG sin fondo** flota como las fotos originales; una foto normal se muestra recortada en círculo o arco.
 - **Herramientas avanzadas** (al final): descargar un respaldo del menú, cargar un respaldo, volver al menú original, cerrar sesión. Además, cada publicación queda guardada en el almacenamiento (`data/history/`).
 

@@ -350,6 +350,14 @@
       + '<div style="display:grid;gap:8px;flex:1;min-width:0"><label class="field"><span>Dibujo o foto de la casa</span>' + sel(base + '.art.preset', a.preset || 'pasteles', PRESETS.map(function (p) { return [p[0], p[1]]; })) + '</label>'
       + '<span class="acts"><button type="button" class="btn btn--ghost btn--sm" data-act="img" data-path="' + base + '.art.img" data-kind="' + base + '.art.kind">Subir mi propia foto</button>' + (a.img ? '<button type="button" class="btn btn--ghost btn--sm" data-act="imgclear" data-path="' + base + '.art.img" data-kind="' + base + '.art.kind">Quitar mi foto y usar el dibujo</button>' : '') + '</span>'
       + '<div class="help">Una foto normal aparece en un arco; un PNG sin fondo flota como las fotos originales.</div></div></div>'
+      + '<h4>Imágenes dentro de la sección</h4>'
+      + '<div class="picslist">' + (c.pics || []).map(function (p) {
+        return '<button type="button" class="picthumb" data-act="picEdit" data-cat="' + esc(c.id) + '" data-pic="' + esc(p.id) + '" title="Mover, agrandar o girar"><span class="pt-img"><img src="' + esc(p.src) + '" alt=""></span>'
+          + '<span class="pt-t">' + (p.mode === 'free' ? 'Libre' : 'Con espacio') + ' · ' + (p.layer === 'back' ? 'atrás' : 'enfrente') + '</span><span class="pt-go">Editar</span></button>';
+      }).join('')
+      + ((c.pics || []).length < 12 ? '<button type="button" class="picthumb picthumb--add" data-act="picAdd" data-ci="' + ci + '"><span class="pt-img">+</span><span class="pt-t">Agregar imagen</span></button>' : '') + '</div>'
+      + '<p class="help">Fotos o dibujos que acomodas como en Canva: los mueves con el dedo o el mouse, los agrandas y los giras. <b>Con espacio</b> abre un hueco entre los productos; <b>Libre</b> la deja encima o detrás del texto sin mover nada.</p>'
+      + colorPick(base, c, 'Color de fondo de la sección', '', 'el papel crema del menú')
       + more('cat:' + c.id,
         '<div class="row row--3">' + field('Tamaño 1', inp(base + '.sizes.0', (c.sizes || [])[0] || '', 'Ej. 12 oz')) + field('Tamaño 2', inp(base + '.sizes.1', (c.sizes || [])[1] || '', 'Ej. 16 oz')) + '<div class="help" style="align-self:end;padding-bottom:10px">Con dos tamaños, cada producto lleva dos precios. Déjalos vacíos si no aplica.</div></div>'
         + '<div class="row row--2">' + field('Nota al final de la lista', inp(base + '.extra.n', (c.extra && c.extra.n) || '', 'Ej. Agrega foam a tu bebida')) + field('Costo de esa nota', price(base + '.extra.p', c.extra ? c.extra.p : null, '15')) + '</div>',
@@ -378,6 +386,21 @@
       var on = String(o[0]) === String(val);
       return '<button type="button" class="seg-b' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-act="seg" data-path="' + path + '" data-v="' + esc(o[0]) + '">' + o[1] + '</button>';
     }).join('') + '</span>';
+  }
+  /* color de fondo de un apartado: «Como siempre» + colores de la marca + cualquier otro; la letra se acomoda sola */
+  var SEC_BG = [['#F6F3EC', 'Crema (papel)'], ['#EDE6D9', 'Crema oscuro'], ['#EBD6CF', 'Rosa'], ['#F1D9BF', 'Durazno'], ['#9FC6CB', 'Azul cielo'], ['#A8BF8E', 'Verde salvia'],
+    ['#E9962E', 'Mostaza'], ['#8D4C12', 'Caramelo'], ['#B3343F', 'Rojo'], ['#7A2630', 'Vino (rojizo)'], ['#442B31', 'Ciruela'], ['#2E0508', 'Vino oscuro'], ['#4C7A50', 'Verde pino'], ['#2D0303', 'Casi negro']];
+  function colorPick(base, o, label, defBg, defName) {
+    o = o || {};
+    var cur = String(o.bg || '').toLowerCase();
+    var sw = '<button type="button" class="swatch swatch--auto' + (cur ? '' : ' on') + '" data-act="bgPreset" data-path="' + base + '.bg" data-v="" title="Sin cambiar: ' + esc(defName || 'el de siempre') + '">'
+      + '<i style="background:' + (defBg || 'var(--paper)') + '"></i>Como siempre</button>'
+      + SEC_BG.map(function (p) {
+        return '<button type="button" class="swatch' + (cur === p[0].toLowerCase() ? ' on' : '') + '" data-act="bgPreset" data-path="' + base + '.bg" data-v="' + p[0] + '" style="background:' + p[0] + '" title="' + esc(p[1]) + '" aria-label="' + esc(p[1]) + '"></button>';
+      }).join('')
+      + '<label class="swatch swatch--pick" title="Elegir otro color"><input type="color" data-path="' + base + '.bg" value="' + esc(cur || defBg || '#f6f3ec') + '" aria-label="Elegir otro color"><span>Otro</span></label>';
+    return '<div class="field colorpick"><span>' + (label || 'Color de fondo') + '</span><span class="swatches">' + sw + '</span>'
+      + '<span class="fgrow">Letra: ' + seg(base + '.fg', o.fg || '', [['', 'Automática'], ['light', 'Clara'], ['dark', 'Oscura']]) + '</span></div>';
   }
   /* la tarjeta tal cual se ve en el menú, en chiquito */
   function cardPreviewDoc(c) {
@@ -452,6 +475,7 @@
     var cards = (f.cards || []).map(cardEditor).join('');
     return secWrap('featured', 'Los consentidos', 'Las tarjetas grandes que se deslizan al inicio del menú (promociones, temporada, lo más rico).',
       '<div class="hint-row">' + tog('featured.show', f.show, 'Mostrar esta sección en el menú') + field('Título de la sección', inp('featured.title', f.title || 'Los consentidos')) + '</div>'
+      + colorPick('featured', f, 'Color de fondo detrás de las tarjetas', '', 'el papel crema del menú')
       + '<div style="display:grid;gap:14px">' + (cards || '<div class="empty-cat">Todavía no hay tarjetas. Agrega una.</div>') + '</div>'
       + ((f.cards || []).length < 6 ? '<div class="hint-row"><button type="button" class="btn btn--sm" data-act="addCard">+ Agregar tarjeta clásica</button><button type="button" class="btn btn--sm btn--wine" data-act="addCard" data-layout="poster">+ Agregar tarjeta póster</button><span class="help">Caben hasta 6.</span></div>' : '<p class="help">Ya tienes 6 tarjetas, el máximo. Elimina una para agregar otra.</p>'));
   }
@@ -466,12 +490,14 @@
   function secNote() {
     var s = state.draft.seasonNote || {};
     return secWrap('seasonNote', 'Aviso de bebidas de temporada', 'El recuadro rosa con el perrito, antes de las bebidas.',
-      '<div class="hint-row">' + tog('seasonNote.show', s.show, 'Mostrar el aviso') + '</div>' + field('Texto', inp('seasonNote.text', s.text, 'Pregunta por nuestras bebidas de temporada')));
+      '<div class="hint-row">' + tog('seasonNote.show', s.show, 'Mostrar el aviso') + '</div>' + field('Texto', inp('seasonNote.text', s.text, 'Pregunta por nuestras bebidas de temporada'))
+      + colorPick('seasonNote', s, 'Color del recuadro', '#EBD6CF', 'rosa (cambia con la temporada)'));
   }
   function secPerso() {
     var p = state.draft.perso || {};
-    return secWrap('perso', 'Personaliza tu bebida', 'La banda oscura de la bebida con imagen impresa.',
+    return secWrap('perso', 'Personaliza tu bebida', 'La banda de color de la bebida con imagen impresa.',
       '<div class="hint-row">' + tog('perso.show', p.show, 'Mostrar esta sección') + '</div>'
+      + colorPick('perso', p, 'Color de fondo de la banda', '#7A2630', 'vino rojizo')
       + '<div class="row row--2">' + field('Título', inp('perso.title', p.title, 'Personaliza tu bebida')) + field('Precio extra (sello)', inp('perso.price', p.price, '+$20')) + '</div>'
       + field('Texto principal', inp('perso.lead', p.lead, 'Envía tu imagen y disfruta…'))
       + '<div class="row row--2">' + imgpick('perso.polaroid', '', p.polaroid, 'photo', { label: 'Imagen del marquito' }) + imgpick('perso.cup', 'perso.cupKind', p.cup, p.cupKind, { label: 'La taza' }) + '</div>'
@@ -490,7 +516,8 @@
     return secWrap('pet', 'Pet friendly', 'La franja con el perrito.',
       '<div class="hint-row">' + tog('pet.show', p.show, 'Mostrar esta sección') + '</div>'
       + '<div class="row row--2">' + field('Título', inp('pet.title', p.title, 'Pet friendly')) + field('Texto', inp('pet.text', p.text, 'Tu mejor amigo también es bienvenido.')) + '</div>'
-      + imgpick('pet.img', 'pet.imgKind', p.img, p.imgKind, { label: 'Foto del perrito', help: 'Sin fondo se ve completo como ahora; con fondo aparece en un círculo.' }));
+      + imgpick('pet.img', 'pet.imgKind', p.img, p.imgKind, { label: 'Foto del perrito', help: 'Sin fondo se ve completo como ahora; con fondo aparece en un círculo.' })
+      + colorPick('pet', p, 'Color de fondo de la franja', '#EDE6D9', 'crema oscuro'));
   }
   function secVisit() {
     var b = state.draft.brand, v = state.draft.visit || {}, hours = state.draft.hours || [];
@@ -505,12 +532,14 @@
       field('Dirección', inp('brand.address', b.address, 'Calle, número, colonia, ciudad'))
       + '<div class="row row--2">' + field('Búsqueda para Google Maps', inp('brand.mapsQuery', b.mapsQuery, 'Nombre y dirección como en Google Maps')) + field('Instagram (usuario)', inp('brand.instagram', b.instagram, 'boscosocialhub')) + '</div>'
       + '<div class="lbl">Fotos del local</div><div class="gallery">' + gal + ((v.gallery || []).length < 6 ? '<button type="button" class="imgbtn" data-act="addGallery" style="width:96px;height:96px;border-radius:22px 22px 12px 12px">+ Agregar<br>foto</button>' : '') + '</div>'
-      + '<div class="lbl">Horario</div><div class="hours">' + rows + '</div><p class="help">Horario de Pachuca. El menú calcula “abierto ahora / abrimos mañana” con estos datos.</p>');
+      + '<div class="lbl">Horario</div><div class="hours">' + rows + '</div><p class="help">Horario de Pachuca. El menú calcula “abierto ahora / abrimos mañana” con estos datos.</p>'
+      + colorPick('visit', v, 'Color de fondo de «Visítanos»', '', 'el papel crema del menú'));
   }
   function secRibbon() {
     var r = state.draft.ribbon || [];
     return secWrap('ribbon', 'Cinta de frases', 'La cinta color vino que se mueve debajo de los consentidos. Escribe una frase por renglón.',
-      txt('ribbon', r.join('\n'), 'Coffee, please\nGood days start here', 5).replace('data-path="ribbon"', 'data-path="ribbon" data-type="lines"'));
+      txt('ribbon', r.join('\n'), 'Coffee, please\nGood days start here', 5).replace('data-path="ribbon"', 'data-path="ribbon" data-type="lines"')
+      + colorPick('ribbonStyle', state.draft.ribbonStyle, 'Color de la cinta', '#7A2630', 'vino (cambia con la temporada)'));
   }
   /* cómo se usa el panel, en tres pasos; y títulos que agrupan las secciones por lo que cambian */
   function guide() {
@@ -577,6 +606,7 @@
   }
   function afterField(p, t, v) {
     var m;
+    if (t && t.type === 'color' && /\.bg$/.test(p)) { var sws = t.closest('.swatches'); if (sws) $$('.swatch', sws).forEach(function (x) { x.classList.remove('on'); }); }
     var fm = /^featured\.cards\.(\d+)\./.exec(p);
     if (fm) refreshCardPreview(+fm[1]);
     if ((m =/^categories\.(\d+)\.(name|chip)$/.exec(p))) {
@@ -691,7 +721,7 @@
       var bp = b.getAttribute('data-path');
       setPath(state.draft, bp, b.getAttribute('data-v'));
       $$('.swatch', b.parentNode).forEach(function (x) { x.classList.toggle('on', x === b); });
-      var pk = $('input[type=color]', b.parentNode); if (pk) pk.value = b.getAttribute('data-v');
+      var pk = $('input[type=color]', b.parentNode); if (pk && b.getAttribute('data-v')) pk.value = b.getAttribute('data-v');
       afterField(bp, b, b.getAttribute('data-v'));
       changed(); return;
     }
@@ -700,6 +730,8 @@
       if (kk < 0 || kk >= cs.length) return;
       pushUndo(); var t2 = cs[k]; cs[k] = cs[kk]; cs[kk] = t2; renderSec('featured'); changed(); return;
     }
+    if (act === 'picAdd') { addPic(+b.getAttribute('data-ci'), '@end', b); return; }
+    if (act === 'picEdit') { openPicEditor(b.getAttribute('data-cat'), b.getAttribute('data-pic')); return; }
     if (act === 'addGallery') { pickImage(function (file) { uploadFile(file, b).then(function (r) { pushUndo(); state.draft.visit.gallery = state.draft.visit.gallery || []; state.draft.visit.gallery.push(r.url); renderSec('visit'); changed(); }); }); return; }
     if (act === 'rmGallery') { pushUndo(); state.draft.visit.gallery.splice(+b.getAttribute('data-i'), 1); renderSec('visit'); changed(); return; }
     if (act === 'discard') { discard(); return; }
@@ -720,6 +752,7 @@
     var others = state.draft.categories.filter(function (c) { return c !== cat; });
     m.innerHTML = '<button type="button" data-m="up"' + (ii === 0 ? ' disabled' : '') + '>↑ Subir</button><button type="button" data-m="down"' + (ii === cat.items.length - 1 ? ' disabled' : '') + '>↓ Bajar</button>'
       + '<button type="button" data-m="dup">⧉ Duplicar</button>'
+      + '<button type="button" data-m="pic">🖼 Poner una imagen debajo</button>'
       + (others.length ? '<label>Mover a<select data-m="move"><option value="">Elige categoría…</option>' + others.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('') + '</select></label>' : '')
       + '<button type="button" data-m="del" class="danger">🗑 Eliminar</button>';
     d.body.appendChild(m);
@@ -731,6 +764,7 @@
       var b = e.target.closest('[data-m]');
       if (!b || b.tagName === 'SELECT') return;
       var a = b.getAttribute('data-m');
+      if (a === 'pic') { closeMenu(); addPic(ci, it.id, anchor); return; }
       if (a === 'up' || a === 'down') { var j = ii + (a === 'up' ? -1 : 1); if (j < 0 || j >= cat.items.length) return; pushUndo(); cat.items.splice(ii, 1); cat.items.splice(j, 0, it); }
       else if (a === 'dup') { pushUndo(); var cp = clone(it); cp.id = uid('it'); cp.n = (it.n || '') + ' (copia)'; cat.items.splice(ii + 1, 0, cp); }
       else if (a === 'del') { pushUndo(); cat.items.splice(ii, 1); }
@@ -778,6 +812,179 @@
     drag = null;
   });
   editor.addEventListener('dragend', function () { $$('.item.dragging, .item.over').forEach(function (x) { x.classList.remove('dragging', 'over'); }); drag = null; });
+
+  /* ───────────────────────── imágenes dentro de una sección: editor tipo Canva ─────────────────────────
+     Una ventana con el menú real a tamaño celular (otra vista previa) y los controles al lado. En la vista se
+     arrastra, agranda y gira la imagen; los controles cambian lo demás. Todo queda en el borrador como
+     cualquier otro cambio: se ve al instante y se publica con «Publicar». */
+  function findPic(catId, picId) {
+    var c = state.draft.categories.filter(function (x) { return x.id === catId; })[0];
+    var p = c && (c.pics || []).filter(function (x) { return x.id === picId; })[0];
+    return p ? { cat: c, pic: p } : null;
+  }
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function addPic(ci, after, btn) {
+    var c = state.draft.categories[ci];
+    if (!c) return;
+    if ((c.pics || []).length >= 12) { toast('Esta sección ya tiene 12 imágenes, el máximo.', 'bad'); return; }
+    pickImage(function (file) {
+      uploadFile(file, btn).then(function (r) {
+        pushUndo();
+        var cut = r.kind === 'cut';
+        var p = { id: uid('pic'), src: r.url, kind: r.kind, mode: 'flow', layer: 'front', after: after || '@end', x: cut ? 25 : 15, y: 40, w: cut ? 50 : 70, rot: 0, op: 1, gap: 12, float: false };
+        c.pics = (c.pics || []).concat([p]);
+        state.open.products = true;
+        state.open['cat:' + c.id] = true;
+        renderSec('products');
+        changed();
+        openPicEditor(c.id, p.id);
+      });
+    });
+  }
+  var pe = null;
+  function peWin() { try { return pe && pe.ready && !pe.el.hidden ? pe.frame.contentWindow : null; } catch (e) { return null; } }
+  function postPic() { var w = peWin(); if (w) w.postMessage({ type: 'bosco:pic', key: pe.key }, '*'); }
+  function openPicEditor(catId, picId) {
+    if (!findPic(catId, picId)) return;
+    closeMenu();
+    if (!pe) {
+      var el = d.createElement('div');
+      el.className = 'pe';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-label', 'Acomodar imagen');
+      el.innerHTML = '<div class="pe-card"><div class="pe-stage"><iframe title="El menú, para acomodar la imagen"></iframe>'
+        + '<span class="pe-tip">Arrastra la imagen para moverla · las esquinas cambian el tamaño · la bolita de arriba la gira</span></div><div class="pe-side"></div></div>';
+      d.body.appendChild(el);
+      pe = { el: el, frame: $('iframe', el), side: $('.pe-side', el), ready: false, key: '' };
+      pe.frame.src = './?preview=1&pe=1&v=' + Date.now();
+      wirePE();
+    }
+    pe.key = catId + ':' + picId;
+    pe.el.hidden = false;
+    d.body.style.overflow = 'hidden';
+    renderPE();
+    if (pe.ready) { postDraft(true); postPic(); }
+  }
+  function closePE() {
+    if (!pe || pe.el.hidden) return;
+    var w = peWin();
+    if (w) w.postMessage({ type: 'bosco:pic', key: null }, '*');
+    pe.el.hidden = true;
+    d.body.style.overflow = '';
+    renderSec('products');
+  }
+  function peSeg(key, val, options) {
+    return '<span class="seg" role="radiogroup">' + options.map(function (o) {
+      var on = String(o[0]) === String(val);
+      return '<button type="button" class="seg-b' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-pe-seg="' + key + '" data-v="' + esc(o[0]) + '">' + o[1] + '</button>';
+    }).join('') + '</span>';
+  }
+  function peRange(key, label, val, min, max, unit, extra) {
+    return '<div class="pe-range"><div class="pe-rl"><span>' + label + '</span><span><output data-pe-out="' + key + '">' + val + unit + '</output>' + (extra || '') + '</span></div>'
+      + '<input type="range" min="' + min + '" max="' + max + '" step="1" value="' + val + '" data-pe-set="' + key + '" data-unit="' + unit + '" aria-label="' + esc(label) + '"></div>';
+  }
+  function renderPE() {
+    var k = pe.key.split(':'), f = findPic(k[0], k[1]);
+    if (!f) { closePE(); return; }
+    var c = f.cat, p = f.pic, free = p.mode === 'free';
+    var opts = [['', 'Arriba, antes del primer producto']]
+      .concat((c.items || []).filter(function (it) { return String(it.n || '').trim(); }).map(function (it) { return [it.id, 'Después de «' + it.n + '»' + (it.hidden ? ' (oculto)' : '')]; }))
+      .concat([['@end', 'Al final de la sección']]);
+    var after = p.after == null ? '@end' : p.after;
+    pe.side.innerHTML = '<div class="pe-h"><span class="pe-thumb"><img src="' + esc(p.src) + '" alt=""></span><div><b>Imagen en «' + esc(c.name || 'sin nombre') + '»</b><small>Lo que cambies se ve al instante. Publica cuando te guste.</small></div>'
+      + '<button type="button" class="ibtn" data-pe="close" aria-label="Cerrar">×</button></div>'
+      + '<div class="field"><span>¿Cómo se acomoda?</span>' + peSeg('mode', free ? 'free' : 'flow', [['flow', 'Con espacio'], ['free', 'Libre']])
+      + '<span class="help">' + (free ? 'Flota donde la dejes y no mueve nada del menú. Arrástrala a cualquier lugar de la sección.' : 'Abre un hueco entre los productos y empuja hacia abajo lo que sigue. Arrástrala arriba o abajo para cambiarla de lugar.') + '</span></div>'
+      + '<div class="field"><span>Capa</span>' + peSeg('layer', p.layer === 'back' ? 'back' : 'front', [['back', 'Atrás del texto'], ['front', 'Enfrente del texto']]) + '</div>'
+      + (free ? '' : '<label class="field"><span>Va después de</span><select data-pe-set="after">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === after ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'
+        + peRange('gap', 'Espacio arriba y abajo', Math.round(p.gap == null ? 12 : p.gap), 0, 160, ' px'))
+      + peRange('w', 'Tamaño', Math.round(p.w == null ? 60 : p.w), 5, 150, ' %')
+      + peRange('rot', 'Giro', Math.round(p.rot || 0), -180, 180, '°', ' <button type="button" class="btn btn--ghost btn--sm" data-pe="straight">Enderezar</button>')
+      + peRange('op', 'Qué tan visible', Math.round((p.op == null ? 1 : p.op) * 100), 10, 100, ' %')
+      + '<label class="toggle"><input type="checkbox" data-pe-set="float"' + (p.float ? ' checked' : '') + '><i></i><span>Que flote suavemente (animación)</span></label>'
+      + '<div class="pe-acts"><button type="button" class="btn btn--ghost btn--sm" data-pe="change">Cambiar imagen</button><button type="button" class="btn btn--ghost btn--sm" data-pe="dup">Duplicar</button>'
+      + '<button type="button" class="btn btn--danger btn--sm" data-pe="del">Eliminar</button><button type="button" class="btn btn--fill" data-pe="close">Listo</button></div>';
+  }
+  /* dónde está la imagen ahora mismo en la vista (para pasar de «con espacio» a «libre» sin que brinque) */
+  function peGeom() {
+    try {
+      var doc = pe.frame.contentDocument, el = doc.querySelector('[data-pic="' + pe.key + '"]');
+      if (!el) return null;
+      var sec = el.closest('.cookie') || el.closest('.cat'), s = sec.getBoundingClientRect(), r = el.getBoundingClientRect();
+      var w = el.offsetWidth, h = el.offsetHeight, cx = r.left + r.width / 2 - s.left, cy = r.top + r.height / 2 - s.top;
+      var ul = sec.querySelector('.items'), u = ul ? ul.getBoundingClientRect() : s;
+      var its = Array.prototype.slice.call(sec.querySelectorAll('.items > .it')).filter(function (x) { return !x.hidden; }), after = '';
+      its.forEach(function (x) { if (x.getBoundingClientRect().bottom - s.top <= cy) after = String(x.getAttribute('data-edit') || '').split(':')[2] || ''; });
+      if (its.length && cy > its[its.length - 1].getBoundingClientRect().bottom - s.top + 30) after = '@end';
+      return {
+        free: { x: r1((cx - w / 2) / sec.clientWidth * 100), y: Math.round(cy - h / 2), w: r1(w / sec.clientWidth * 100) },
+        flow: { x: r1((cx - w / 2 - (u.left - s.left)) / Math.max(1, u.width) * 100), w: r1(w / Math.max(1, u.width) * 100), after: after }
+      };
+    } catch (e) { return null; }
+  }
+  function peSet(fn) {
+    var k = pe.key.split(':'), f = findPic(k[0], k[1]);
+    if (!f) return;
+    fn(f.pic, f.cat);
+    changed();
+  }
+  function wirePE() {
+    pe.side.addEventListener('focusin', function (e) { if (e.target.getAttribute('data-pe-set')) pushUndo(); });
+    pe.side.addEventListener('input', function (e) {
+      var t = e.target, key = t.getAttribute('data-pe-set');
+      if (!key || t.type !== 'range') return;
+      var v = +t.value, out = $('[data-pe-out="' + key + '"]', pe.side);
+      if (out) out.textContent = v + t.getAttribute('data-unit');
+      peSet(function (p) { p[key] = key === 'op' ? v / 100 : v; });
+    });
+    pe.side.addEventListener('change', function (e) {
+      var t = e.target, key = t.getAttribute('data-pe-set');
+      if (!key || t.type === 'range') return;
+      pushUndo();
+      peSet(function (p) { p[key] = t.type === 'checkbox' ? !!t.checked : t.value; });
+    });
+    pe.side.addEventListener('click', function (e) {
+      var sb = e.target.closest('[data-pe-seg]');
+      if (sb) {
+        var key = sb.getAttribute('data-pe-seg'), v = sb.getAttribute('data-v');
+        pushUndo();
+        var g = key === 'mode' ? peGeom() : null;
+        peSet(function (p) {
+          if (p[key] === v) return;
+          p[key] = v;
+          if (key === 'mode' && g) { if (v === 'free') { p.x = g.free.x; p.y = g.free.y; p.w = g.free.w; } else { p.x = g.flow.x; p.w = g.flow.w; p.after = g.flow.after; } }
+        });
+        renderPE();
+        return;
+      }
+      var b = e.target.closest('[data-pe]');
+      if (!b) return;
+      var a = b.getAttribute('data-pe'), k = pe.key.split(':'), f = findPic(k[0], k[1]);
+      if (a === 'close') { closePE(); return; }
+      if (!f) return;
+      if (a === 'straight') { pushUndo(); peSet(function (p) { p.rot = 0; }); renderPE(); }
+      else if (a === 'change') {
+        pickImage(function (file) { uploadFile(file, b).then(function (r) { pushUndo(); peSet(function (p) { p.src = r.url; p.kind = r.kind; }); renderPE(); }); });
+      } else if (a === 'dup') {
+        pushUndo();
+        var cp = clone(f.pic);
+        cp.id = uid('pic');
+        if (cp.mode === 'free') { cp.y = (cp.y || 0) + 40; cp.x = (cp.x || 0) + 6; }
+        f.cat.pics.push(cp);
+        pe.key = f.cat.id + ':' + cp.id;
+        changed(); renderPE(); postPic();
+        toast('Imagen duplicada: ahora estás moviendo la copia.', 'ok');
+      } else if (a === 'del') {
+        if (!confirm('¿Quitar esta imagen del menú? Puedes deshacerlo con el botón Deshacer.')) return;
+        pushUndo();
+        f.cat.pics = f.cat.pics.filter(function (x) { return x.id !== f.pic.id; });
+        changed(); closePE();
+      }
+    });
+    pe.el.addEventListener('click', function (e) { if (e.target === pe.el) closePE(); });
+    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pe && !pe.el.hidden && !menuEl) closePE(); });
+  }
 
   /* ───────────────────────── images ───────────────────────── */
   function pickImage(cb) {
@@ -891,6 +1098,7 @@
     state.draft = JSON.parse(s);
     lastFocusPath = null;
     renderEditor();
+    if (pe && !pe.el.hidden) renderPE();
     changed();
     toast('Cambio deshecho.', '');
   }
@@ -984,10 +1192,32 @@
   W.addEventListener('message', function (e) {
     var m = e.data;
     if (!m || typeof m !== 'object') return;
-    if (m.type === 'bosco:ready') { state.pvReady = true; postDraft(true); }
-    else if (m.type === 'bosco:edit' && m.path) focusEdit(m.path);
+    var fromPE = !!(pe && e.source && e.source === pe.frame.contentWindow);
+    if (m.type === 'bosco:ready') {
+      if (fromPE) { pe.ready = true; postDraft(true); postPic(); return; }
+      state.pvReady = true; postDraft(true);
+    }
+    else if (m.type === 'bosco:edit' && m.path) { if (!fromPE) focusEdit(m.path); }
+    else if (m.type === 'bosco:picset' && fromPE && m.key === pe.key && m.patch) {
+      /* la imagen se movió, agrandó o giró en la vista: se guarda en el borrador */
+      pushUndo();
+      peSet(function (p) {
+        ['x', 'y', 'w', 'rot'].forEach(function (k) { if (typeof m.patch[k] === 'number' && isFinite(m.patch[k])) p[k] = m.patch[k]; });
+        if (typeof m.patch.after === 'string') p.after = m.patch.after;
+      });
+      renderPE();
+    }
+    else if (m.type === 'bosco:picpick' && fromPE && m.key) {
+      var kk = String(m.key).split(':');
+      if (findPic(kk[0], kk[1])) { pe.key = String(m.key); renderPE(); postPic(); }
+    }
   });
-  var postDraftNow = function () { if (state.pvReady && pv.contentWindow) { try { pv.contentWindow.postMessage({ type: 'bosco:data', data: state.draft }, '*'); } catch (e) { /* not ready */ } } };
+  var postDraftNow = function () {
+    var msg = { type: 'bosco:data', data: state.draft };
+    if (state.pvReady && pv.contentWindow) { try { pv.contentWindow.postMessage(msg, '*'); } catch (e) { /* not ready */ } }
+    var w = peWin();
+    if (w) { try { w.postMessage(msg, '*'); } catch (e) { /* not ready */ } }
+  };
   var postDraftLater = debounce(postDraftNow, 140);
   function postDraft(now) { if (now) postDraftNow(); else postDraftLater(); }
   $('#preview-btn').addEventListener('click', function () {
@@ -1001,6 +1231,11 @@
   function focusEdit(path) {
     var parts = path.split(':'), target = null, sec = null, focusEl = null;
     closeMenu();
+    if (parts[0] === 'pic') {
+      if (W.matchMedia('(max-width:1040px)').matches) { pane.classList.remove('open'); d.body.style.overflow = ''; }
+      openPicEditor(parts[1], parts[2]);
+      return;
+    }
     if (parts[0] === 'item') {
       var cat = state.draft.categories.filter(function (c) { return c.id === parts[1]; })[0];
       if (!cat) return;

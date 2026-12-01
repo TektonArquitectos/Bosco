@@ -14,6 +14,21 @@ const url = v => {
 };
 const kind = v => (v === 'cut' || v === 'photo') ? v : '';
 const id = v => str(v, 80).replace(/[^a-zA-Z0-9_-]/g, '') || ('x' + Math.random().toString(36).slice(2, 8));
+/* color de fondo de un apartado (solo se guarda si se eligió uno) */
+const paint = x => {
+  const bg = String((x && x.bg) || '').trim();
+  if (!/^#[0-9a-f]{6}$/i.test(bg)) return {};
+  return { bg: bg.toLowerCase(), ...(x.fg === 'light' || x.fg === 'dark' ? { fg: x.fg } : {}) };
+};
+const clampN = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, Math.round(n * 100) / 100)) : d; };
+/* imágenes sueltas dentro de una sección */
+const pics = list => (Array.isArray(list) ? list : []).slice(0, 12).map(p => p && typeof p === 'object' ? ({
+  id: id(p.id), src: url(p.src), kind: kind(p.kind),
+  mode: p.mode === 'free' ? 'free' : 'flow', layer: p.layer === 'back' ? 'back' : 'front',
+  after: str(p.after, 80).replace(/[^a-zA-Z0-9_@-]/g, ''),
+  x: clampN(p.x, -60, 120, 20), y: clampN(p.y, -400, 6000, 40), w: clampN(p.w, 5, 150, 60),
+  rot: clampN(p.rot, -180, 180, 0), op: clampN(p.op, 0.1, 1, 1), gap: clampN(p.gap, 0, 160, 12), float: bool(p.float)
+}) : null).filter(p => p && p.src);
 
 /* keep only what the page knows how to show, with the types it expects */
 function clean(d) {
@@ -33,7 +48,7 @@ function clean(d) {
     o.hours.push({ open: str(x.open, 5), close: str(x.close, 5), closed: bool(x.closed) });
   }
   const f = d.featured || {};
-  o.featured = { show: bool(f.show), title: str(f.title, 60), cards: (Array.isArray(f.cards) ? f.cards : []).slice(0, 6).map(c => ({
+  o.featured = { show: bool(f.show), title: str(f.title, 60), ...paint(f), cards: (Array.isArray(f.cards) ? f.cards : []).slice(0, 6).map(c => ({
     id: id(c.id), style: ['paper', 'plum', 'blush', 'wine'].includes(c.style) ? c.style : 'paper', tag: str(c.tag, 40), title: str(c.title, 60), text: str(c.text, 200),
     price: str(c.price, 30), link: str(c.link, 60), linkText: str(c.linkText, 30), img: url(c.img), imgKind: kind(c.imgKind), img2: url(c.img2), img2Kind: kind(c.img2Kind), note: str(c.note, 120), spin: bool(c.spin),
     /* diseño «Póster» (las tarjetas sin layout se ven como siempre) */
@@ -48,19 +63,22 @@ function clean(d) {
     } : {})
   })) };
   o.ribbon = (Array.isArray(d.ribbon) ? d.ribbon : []).slice(0, 12).map(t => str(t, 60)).filter(Boolean);
+  const rs = paint(d.ribbonStyle);
+  if (rs.bg) o.ribbonStyle = rs;
   const sn = d.seasonNote || {};
-  o.seasonNote = { show: bool(sn.show), text: str(sn.text, 120) };
+  o.seasonNote = { show: bool(sn.show), text: str(sn.text, 120), ...paint(sn) };
   const p = d.perso || {};
-  o.perso = { show: bool(p.show), title: str(p.title, 60), lead: str(p.lead, 200), polaroid: url(p.polaroid), polaroidCaption: str(p.polaroidCaption, 30), cup: url(p.cup), cupKind: kind(p.cupKind), price: str(p.price, 12), note: str(p.note, 120), note2: str(p.note2, 160) };
+  o.perso = { show: bool(p.show), title: str(p.title, 60), lead: str(p.lead, 200), polaroid: url(p.polaroid), polaroidCaption: str(p.polaroidCaption, 30), cup: url(p.cup), cupKind: kind(p.cupKind), price: str(p.price, 12), note: str(p.note, 120), note2: str(p.note2, 160), ...paint(p) };
   const v = d.vitrina || {};
   o.vitrina = { show: bool(v.show), caption: str(v.caption, 40), after: str(v.after, 60) };
   const pe = d.pet || {};
-  o.pet = { show: bool(pe.show), title: str(pe.title, 40), text: str(pe.text, 120), img: url(pe.img), imgKind: kind(pe.imgKind) };
+  o.pet = { show: bool(pe.show), title: str(pe.title, 40), text: str(pe.text, 120), img: url(pe.img), imgKind: kind(pe.imgKind), ...paint(pe) };
   const vi = d.visit || {};
-  o.visit = { title: str(vi.title, 40), gallery: (Array.isArray(vi.gallery) ? vi.gallery : []).slice(0, 6).map(url).filter(Boolean) };
+  o.visit = { title: str(vi.title, 40), gallery: (Array.isArray(vi.gallery) ? vi.gallery : []).slice(0, 6).map(url).filter(Boolean), ...paint(vi) };
   o.categories = d.categories.slice(0, 40).map(c => {
-    const art = c.art || {};
+    const art = c.art || {}, ps = pics(c.pics);
     return {
+      ...paint(c), ...(ps.length ? { pics: ps } : {}),
       id: id(c.id), name: str(c.name, 60), chip: str(c.chip, 24), group: c.group === 'alimentos' ? 'alimentos' : 'bebidas',
       sizes: (Array.isArray(c.sizes) ? c.sizes : []).slice(0, 2).map(s => str(s, 12)),
       kw: str(c.kw, 200),
