@@ -176,11 +176,17 @@ export const DEFAULT_CONFIG = {
   ],
   privacy: 'Bosco Coffee House usa tu nombre y, si lo das, tu teléfono únicamente para identificar tu tarjeta de puntos y recuperarla si cambias de celular. No compartimos tus datos con nadie. Puedes pedir que borremos tu tarjeta en el mostrador cuando quieras.'
 };
+/* La configuración casi nunca cambia y se lee en cada visita al menú: se guarda 2 min en la memoria de la
+   función para no gastar una lectura de Blob por visita (el plan tiene un tope de lecturas al mes). */
+let cfgMemo = null;
 export async function getConfig() {
+  if (cfgMemo && Date.now() - cfgMemo.at < 120000) return { ...cfgMemo.cfg };
   const r = await getJSON('club/config.json');
-  return { ...DEFAULT_CONFIG, ...(r && r.data ? r.data : {}) };
+  const cfg = { ...DEFAULT_CONFIG, ...(r && r.data ? r.data : {}) };
+  cfgMemo = { at: Date.now(), cfg };
+  return { ...cfg };
 }
-export async function saveConfig(cfg) { await putJSON('club/config.json', cfg); }
+export async function saveConfig(cfg) { await putJSON('club/config.json', cfg); cfgMemo = null; }
 export function publicConfig(cfg) {
   return {
     cardTitle: cfg.cardTitle, cardLine: cfg.cardLine, askPhone: !!cfg.askPhone, privacy: cfg.privacy,
