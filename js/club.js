@@ -444,7 +444,7 @@
     R.ry = 0; R.target = 0; R.v = 0;
     screenCard(fresh || null, true);
     setTimeout(autoWallet, 3500);   /* cuando termina la animación de entrada */
-    startPoll(11000);
+    startPoll(15000);
   }
 
   /* ───────────────────────── vincular en caja ───────────────────────── */
@@ -944,11 +944,18 @@
 
   /* ───────────────────────── consultar mientras está abierta ───────────────────────── */
   function stopPoll() { if (S.poll) { clearInterval(S.poll); S.poll = null; } }
-  function startPoll(ms) {
+  /* Cada consulta gasta una lectura del almacenamiento (con tope mensual), así que se consulta solo un rato:
+     3 min al abrir la tarjeta y 2 min rápido mientras se muestra el QR en caja. Al volver a la pestaña se
+     consulta otra vez y se reinicia la ventana. */
+  function startPoll(ms, span) {
     stopPoll();
-    S.poll = setInterval(function () { if (!d.hidden) load(true); }, ms);
+    var until = Date.now() + (span || 180000);
+    S.poll = setInterval(function () {
+      if (Date.now() > until) return stopPoll();
+      if (!d.hidden) load(true);
+    }, ms);
   }
-  function fastPoll(on) { if (S.me) startPoll(on ? 3500 : 11000); }
+  function fastPoll(on) { if (S.me) startPoll(on ? 4000 : 15000, on ? 120000 : 180000); }
 
   function saveCache() {
     var m = S.me;
@@ -1224,7 +1231,7 @@
       if (rt) return tryRecover(rt).then(function (done) { if (!done && !readLS()) screenJoin(); else if (!done) { S.needPaint = true; load(false); } });
       if (!readLS()) { screenJoin(); return; }
       if (!S.me) S.needPaint = true;
-      return load(!!S.me).then(function () { if (S.me) startPoll(11000); else if (readLS() && !$('.join')) offline(); });
+      return load(!!S.me).then(function () { if (S.me) startPoll(15000); else if (readLS() && !$('.join')) offline(); });
     }).catch(function () {
       clearTimeout(cacheT);
       showCache();
@@ -1234,9 +1241,9 @@
 
   d.addEventListener('visibilitychange', function () {
     if (d.hidden) return;
-    if (S.me) { load(true); if (Date.now() - S.tokenAt > 3 * 60000) refreshToken(); }
+    if (S.me) { load(true); startPoll(15000); if (Date.now() - S.tokenAt > 3 * 60000) refreshToken(); }
   });
-  setInterval(function () { if (S.me && !d.hidden && Date.now() - S.tokenAt > 2.5 * 60000) refreshToken(); }, 30000);
+  setInterval(function () { if (S.me && S.poll && !d.hidden && Date.now() - S.tokenAt > 2.5 * 60000) refreshToken(); }, 30000);
   /* los avisos ya activados se mantienen al día aunque el navegador renueve la suscripción */
   if ('serviceWorker' in navigator && (function () { try { return localStorage.getItem('bosco_push_v1') === '1'; } catch (e) { return false; } })()) {
     swReg().catch(function () { /* sin service worker */ });

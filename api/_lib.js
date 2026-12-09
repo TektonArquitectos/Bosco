@@ -98,15 +98,20 @@ export function sameHash(a, b) { return same(a, b); }
 export async function blobSdk() { return blob(); }
 export function blobCreds() { return { ...creds }; }
 
+/* El menú se lee en cada visita: 60 s en la memoria de la función para no gastar una lectura de Blob por
+   visita (el plan tiene un tope de lecturas al mes). El panel pide fresh=true y siempre lee lo último. */
+let docMemo = null;
 export async function readDoc(fresh = false) {
   if (storage === 'local') {
     try { return JSON.parse(fs.readFileSync(path.join(LOCAL, 'menu.json'), 'utf8')); } catch { return null; }
   }
   if (storage === 'blob') {
+    if (!fresh && docMemo && Date.now() - docMemo.at < 60000) return JSON.parse(docMemo.text);
     const { get } = await blob();
     const r = await get(DOC_PATH, { ...creds, access: 'public', useCache: !fresh, abortSignal: AbortSignal.timeout(8000) });
     if (!r || r.statusCode !== 200 || !r.stream) return null;
     const text = await new Response(r.stream).text();
+    docMemo = { at: Date.now(), text };
     return JSON.parse(text);
   }
   return null;
@@ -123,6 +128,7 @@ export async function writeDoc(doc) {
   }
   const { put } = await blob();
   await put(DOC_PATH, body, { ...creds, access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60, abortSignal: AbortSignal.timeout(25000) });
+  docMemo = { at: Date.now(), text: body };
   /* every publication is kept, so an earlier version can always be recovered */
   try {
     await put('data/history/' + stamp + '.json', body, { ...creds, access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', abortSignal: AbortSignal.timeout(25000) });
